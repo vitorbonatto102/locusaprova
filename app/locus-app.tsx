@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowRight, BarChart3, BookOpen, CalendarDays, Check, ChevronRight, Clock3, Crosshair, ExternalLink, FileCheck2, Gauge, LayoutDashboard, Lightbulb, ListChecks, LogOut, NotebookPen, Pause, Play, RotateCcw, Search, ShieldCheck, Target, TimerReset, Trophy, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, BarChart3, BookOpen, Brain, CalendarDays, Check, ChevronRight, Clock3, Crosshair, ExternalLink, FileCheck2, Gauge, LayoutDashboard, Lightbulb, ListChecks, LogOut, NotebookPen, Pause, Play, RotateCcw, Search, ShieldCheck, Target, TimerReset, Trophy, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,9 +22,10 @@ import { PoliceComparison, PoliceDashboard, PoliceErrorNotebook, PoliceExamOverv
 import { CpnuStudy, type CpnuView } from "@/components/locus/cpnu-study";
 import { OabFirstStudy, type OabFirstView } from "@/components/locus/oab-first-study";
 import { AdaptiveStudyPlan, StudyPlanWidget } from "@/components/locus/adaptive-study-plan";
+import { FlashcardsArea, FlashcardWidget } from "@/components/locus/flashcards";
 import { createClient } from "@/lib/supabase/client";
 
-type View = "today" | "plan" | "diagnostic" | "train" | "reviews" | "compare" | "mastery" | "radar" | "exam" | "errors" | "performance" | "library" | "simulator";
+type View = "today" | "plan" | "flashcards" | "diagnostic" | "train" | "reviews" | "compare" | "mastery" | "radar" | "exam" | "errors" | "performance" | "library" | "simulator";
 type Exercise = (typeof exercises)[number];
 type Feedback = ReturnType<typeof evaluateRubric> & { category?: string; nextReviewAt?: string; persisted?: boolean };
 type ProgressData = {
@@ -34,24 +35,24 @@ type ProgressData = {
 };
 
 const nav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: "today", label: "Hoje", icon: LayoutDashboard }, { id: "plan", label: "Plano até a prova", icon: CalendarDays }, { id: "train", label: "Treinos", icon: Crosshair },
+  { id: "today", label: "Hoje", icon: LayoutDashboard }, { id: "plan", label: "Plano até a prova", icon: CalendarDays }, { id: "flashcards", label: "Flashcards", icon: Brain }, { id: "train", label: "Treinos", icon: Crosshair },
   { id: "mastery", label: "Mapa de domínio", icon: Target }, { id: "radar", label: "Radar FGV", icon: BarChart3 },
   { id: "errors", label: "Caderno de erros", icon: NotebookPen }, { id: "library", label: "Biblioteca", icon: BookOpen },
 ];
 const policeNav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: "today", label: "Hoje", icon: LayoutDashboard }, { id: "plan", label: "Plano até a prova", icon: CalendarDays }, { id: "train", label: "Treino adaptativo", icon: Crosshair },
+  { id: "today", label: "Hoje", icon: LayoutDashboard }, { id: "plan", label: "Plano até a prova", icon: CalendarDays }, { id: "flashcards", label: "Flashcards", icon: Brain }, { id: "train", label: "Treino adaptativo", icon: Crosshair },
   { id: "reviews", label: "Revisar hoje", icon: TimerReset }, { id: "mastery", label: "Mapa do edital", icon: Target }, { id: "exam", label: "A prova", icon: FileCheck2 },
   { id: "compare", label: "PF × PRF", icon: BarChart3 },
   { id: "errors", label: "Caderno de erros", icon: NotebookPen }, { id: "performance", label: "Desempenho", icon: Gauge },
 ];
 const cpnuNav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: "today", label: "Estudo de hoje", icon: LayoutDashboard }, { id: "plan", label: "Plano até a prova", icon: CalendarDays }, { id: "train", label: "Questões", icon: Crosshair },
+  { id: "today", label: "Estudo de hoje", icon: LayoutDashboard }, { id: "plan", label: "Plano até a prova", icon: CalendarDays }, { id: "flashcards", label: "Flashcards", icon: Brain }, { id: "train", label: "Questões", icon: Crosshair },
   { id: "reviews", label: "Revisões de hoje", icon: TimerReset }, { id: "mastery", label: "Mapa do Bloco", icon: Target },
   { id: "errors", label: "Erros", icon: NotebookPen }, { id: "exam", label: "A prova", icon: FileCheck2 },
   { id: "performance", label: "Domínio", icon: Gauge },
 ];
 const oabFirstNav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: "today", label: "Estudo de hoje", icon: LayoutDashboard }, { id: "plan", label: "Plano até a prova", icon: CalendarDays }, { id: "train", label: "Questões", icon: Crosshair },
+  { id: "today", label: "Estudo de hoje", icon: LayoutDashboard }, { id: "plan", label: "Plano até a prova", icon: CalendarDays }, { id: "flashcards", label: "Flashcards", icon: Brain }, { id: "train", label: "Questões", icon: Crosshair },
   { id: "reviews", label: "Cards de revisão", icon: TimerReset }, { id: "mastery", label: "Disciplinas", icon: Target },
   { id: "errors", label: "Caderno de erros", icon: NotebookPen }, { id: "performance", label: "Desempenho", icon: Gauge },
   { id: "exam", label: "A prova", icon: FileCheck2 }, { id: "simulator", label: "Simulado · 80", icon: ListChecks },
@@ -134,7 +135,8 @@ export default function LocusApp({ accountName }: { accountName: string }) {
         <MobileNav view={view} setView={setView} police={isPolice} cpnu={isCpnu} oabFirst={isOabFirst} />
         <div className="mx-auto max-w-[1420px] px-4 py-6 sm:px-8 lg:px-10 lg:py-9">
           {view === "today" && <StudyPlanWidget key={currentTrack.id} setView={setView} />}
-          {view === "plan" ? <AdaptiveStudyPlan key={currentTrack.id} setView={setView} /> : isOabFirst ? (
+          {view === "today" && <FlashcardWidget key={`flashcards:${currentTrack.id}`} setView={setView} />}
+          {view === "flashcards" ? <FlashcardsArea key={currentTrack.id} /> : view === "plan" ? <AdaptiveStudyPlan key={currentTrack.id} setView={setView} /> : isOabFirst ? (
             <OabFirstStudy view={view as OabFirstView} setView={setView} minutes={profile?.dailyMinutes ?? 30} />
           ) : isCpnu ? (
             <CpnuStudy view={view as CpnuView} setView={setView} minutes={profile?.dailyMinutes ?? 30} reviewTopic={policeReviewTopic} startReview={startReview} />

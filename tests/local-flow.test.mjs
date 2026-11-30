@@ -59,6 +59,16 @@ test("fluxo HTTP em banco descartável: cadastro, diagnóstico, revisão, simula
   assert.deepEqual(recalculatedPlan.settings.availableWeekdays, [1, 3, 6]);
   assert.equal(recalculatedPlan.settings.dailyMinutes, 40);
   assert.ok(recalculatedPlan.days.flatMap((day) => day.activities).some((activity) => activity.id === plannedActivity.id && activity.status === "completed"));
+  assert.ok(recalculatedPlan.days.flatMap((day) => day.activities).some((activity) => activity.kind === "flashcards"));
+  const flashDeck = await ok("/api/flashcards?mode=quick&minutes=5");
+  assert.equal(flashDeck.cards.length, 5);
+  const flashReviewId = `flash:${randomUUID()}`;
+  const flashReview = { action: "review", reviewId: flashReviewId, cardId: flashDeck.cards[0].id, rating: "hard", responseText: "Tentativa sintética de QA" };
+  const flashResults = await Promise.all([ok("/api/flashcards", flashReview), ok("/api/flashcards", flashReview)]);
+  assert.equal(flashResults[0].progress.cardId, flashResults[1].progress.cardId);
+  const customCard = await ok("/api/flashcards", { action: "create", disciplineLabel: "Ética Profissional", topicLabel: "Deveres", subtopic: "Sigilo", cardType: "concept", front: "Quando o sigilo deve ser analisado?", back: "Diante de informação recebida no exercício profissional.", sourceLabel: "Cartão sintético" });
+  assert.ok(customCard.id.startsWith("custom:"));
+  assert.equal((await ok("/api/flashcards?mode=all&summary=1")).customCount, 1);
 
   const sessions = await Promise.all(Array.from({ length: 3 }, () => ok("/api/police/session", { mode: "diagnostic" })));
   assert.equal(new Set(sessions.map((value) => value.session.id)).size, 1);
@@ -127,6 +137,8 @@ test("fluxo HTTP em banco descartável: cadastro, diagnóstico, revisão, simula
   const restoredPlan = await ok("/api/study-plan");
   assert.deepEqual(restoredPlan.settings.availableWeekdays, [1, 3, 6]);
   assert.equal((await sql`select count(*)::integer as total from locus.study_plan_activities where user_id=${userId} and status='completed'`)[0].total, 1);
+  assert.equal((await sql`select count(*)::integer as total from locus.flashcard_progress where user_id=${userId}`)[0].total, 1);
+  assert.equal((await sql`select count(*)::integer as total from locus.flashcard_reviews where user_id=${userId}`)[0].total, 1);
 
   await ok("/api/profile", { trackId: "oab-second-phase-penal" });
   const penal = await ok("/api/attempts", { exerciseId: "piece-46-response", answer: "Resposta à acusação, arts. 396 e 396-A do CPP.", confidence: 4 });
@@ -168,6 +180,8 @@ test("fluxo HTTP em banco descartável: cadastro, diagnóstico, revisão, simula
   assert.equal((await ok("/api/oab-first/simulations")).simulations.length, 0);
   assert.equal((await ok("/api/study-plan")).configured, false);
   assert.equal((await sql`select count(*)::integer as total from locus.study_plan_activities where user_id=${second.data.user.id}`)[0].total, 0);
+  assert.equal((await sql`select count(*)::integer as total from locus.flashcard_progress where user_id=${second.data.user.id}`)[0].total, 0);
+  assert.equal((await ok("/api/flashcards?mode=all&summary=1")).customCount, 0);
   assert.equal((await sql`select count(*)::integer as total from locus.knowledge_mastery where user_id=${second.data.user.id}`)[0].total, 0);
   assert.equal((await request("/api/police/attempt", answer)).status, 404);
 });

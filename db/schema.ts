@@ -158,6 +158,61 @@ export const studyPlanActivities = pgTable("study_plan_activities", {
   index("study_plan_activities_user_status_date_idx").on(table.userId, table.status, table.activityDate),
 ]);
 
+export const customFlashcards = pgTable("custom_flashcards", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  trackId: text("track_id").notNull(),
+  disciplineId: text("discipline_id").notNull(),
+  disciplineLabel: text("discipline_label").notNull(),
+  topicId: text("topic_id").notNull(),
+  topicLabel: text("topic_label").notNull(),
+  subtopic: text("subtopic"),
+  cardType: text("card_type").notNull().default("concept"),
+  front: text("front").notNull(),
+  back: text("back").notNull(),
+  legalBasis: text("legal_basis"),
+  sourceLabel: text("source_label"),
+  sourceUrl: text("source_url"),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+}, (table) => [index("custom_flashcards_user_track_topic_idx").on(table.userId, table.trackId, table.topicId, table.active)]);
+
+export const flashcardProgress = pgTable("flashcard_progress", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  cardId: text("card_id").notNull(),
+  knowledgeKey: text("knowledge_key").notNull(),
+  lastTrackId: text("last_track_id").notNull(),
+  state: text("state").notNull().default("new"),
+  stabilityDays: doublePrecision("stability_days").notNull().default(0),
+  difficulty: doublePrecision("difficulty").notNull().default(5),
+  streak: integer("streak").notNull().default(0),
+  totalReviews: integer("total_reviews").notNull().default(0),
+  lapses: integer("lapses").notNull().default(0),
+  nextReviewAt: timestamp("next_review_at", { withTimezone: true }).notNull(),
+  lastReviewedAt: timestamp("last_reviewed_at", { withTimezone: true }).notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+}, (table) => [
+  uniqueIndex("flashcard_progress_user_card_idx").on(table.userId, table.cardId),
+  index("flashcard_progress_user_due_idx").on(table.userId, table.nextReviewAt),
+]);
+
+export const flashcardReviews = pgTable("flashcard_reviews", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  cardId: text("card_id").notNull(),
+  trackId: text("track_id").notNull(),
+  rating: text("rating").notNull(),
+  responseText: text("response_text"),
+  evidenceWeight: doublePrecision("evidence_weight").notNull(),
+  scheduledForAfter: timestamp("scheduled_for_after", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+}, (table) => [
+  index("flashcard_reviews_user_track_created_idx").on(table.userId, table.trackId, table.createdAt),
+  index("flashcard_reviews_user_card_created_idx").on(table.userId, table.cardId, table.createdAt),
+]);
+
 export const attempts = pgTable("attempts", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id),

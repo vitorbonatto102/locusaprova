@@ -37,7 +37,28 @@ test("fluxo HTTP em banco descartável: cadastro, diagnóstico, revisão, simula
   assert.ifError(signup.error);
   const userId = signup.data.user.id;
   assert.equal((await request("/estudar")).status, 200);
-  await ok("/api/profile", { trackId: "oab-first-phase", examDate: "2027-01-10", dailyMinutes: 15 });
+  await ok("/api/profile", { trackId: "oab-first-phase", examDate: "2027-01-10", dailyMinutes: 30, availableWeekdays: [1, 2, 3, 4, 5], experienceLevel: "studying" });
+  const firstPlan = await ok("/api/study-plan");
+  assert.equal(firstPlan.configured, true);
+  assert.equal(firstPlan.settings.dailyMinutes, 30);
+  assert.ok(firstPlan.days.some((day) => day.activities.length > 0));
+  const plannedActivity = firstPlan.days.flatMap((day) => day.activities).find((activity) => activity.status === "planned");
+  assert.ok(plannedActivity);
+  await ok("/api/study-plan", { action: "complete", activityId: plannedActivity.id, minutes: plannedActivity.estimatedMinutes });
+  const activityToPostpone = firstPlan.days.flatMap((day) => day.activities).find((activity) => activity.status === "planned" && activity.id !== plannedActivity.id);
+  assert.ok(activityToPostpone);
+  const postponed = await ok("/api/study-plan", { action: "postpone", activityId: activityToPostpone.id });
+  assert.ok(postponed.nextDate > firstPlan.days[0].date);
+  const afterPostpone = await ok("/api/study-plan");
+  assert.ok(afterPostpone.days.flatMap((day) => day.activities).some((activity) => activity.source === "carryover" && activity.reason.startsWith("Reprogramada")));
+  assert.ok(afterPostpone.days.every((day) => day.activities.filter((activity) => activity.source !== "external").reduce((sum, activity) => sum + activity.estimatedMinutes, 0) <= 30));
+  const externalPlanActivity = await ok("/api/study-plan", { action: "add_external", date: "2026-12-02", title: "Leitura comentada do Estatuto", minutes: 20, kind: "external_custom" });
+  assert.ok(externalPlanActivity.id.startsWith("external:"));
+  await ok("/api/study-plan", { examDate: "2027-01-10", dailyMinutes: 40, availableWeekdays: [1, 3, 6], preparationLevel: "advanced" }, "PUT");
+  const recalculatedPlan = await ok("/api/study-plan");
+  assert.deepEqual(recalculatedPlan.settings.availableWeekdays, [1, 3, 6]);
+  assert.equal(recalculatedPlan.settings.dailyMinutes, 40);
+  assert.ok(recalculatedPlan.days.flatMap((day) => day.activities).some((activity) => activity.id === plannedActivity.id && activity.status === "completed"));
 
   const sessions = await Promise.all(Array.from({ length: 3 }, () => ok("/api/police/session", { mode: "diagnostic" })));
   assert.equal(new Set(sessions.map((value) => value.session.id)).size, 1);
@@ -103,6 +124,9 @@ test("fluxo HTTP em banco descartável: cadastro, diagnóstico, revisão, simula
   assert.ifError((await auth.auth.signInWithPassword(credentials)).error);
   assert.equal((await ok("/api/oab-first/simulations")).simulations.length, 1);
   assert.equal((await ok("/api/police/overview")).diagnostic.status, "completed");
+  const restoredPlan = await ok("/api/study-plan");
+  assert.deepEqual(restoredPlan.settings.availableWeekdays, [1, 3, 6]);
+  assert.equal((await sql`select count(*)::integer as total from locus.study_plan_activities where user_id=${userId} and status='completed'`)[0].total, 1);
 
   await ok("/api/profile", { trackId: "oab-second-phase-penal" });
   const penal = await ok("/api/attempts", { exerciseId: "piece-46-response", answer: "Resposta à acusação, arts. 396 e 396-A do CPP.", confidence: 4 });
@@ -142,6 +166,8 @@ test("fluxo HTTP em banco descartável: cadastro, diagnóstico, revisão, simula
   await ok("/api/profile", { trackId: "oab-first-phase" });
   assert.equal((await ok("/api/police/overview")).stats.attempts, 0);
   assert.equal((await ok("/api/oab-first/simulations")).simulations.length, 0);
+  assert.equal((await ok("/api/study-plan")).configured, false);
+  assert.equal((await sql`select count(*)::integer as total from locus.study_plan_activities where user_id=${second.data.user.id}`)[0].total, 0);
   assert.equal((await sql`select count(*)::integer as total from locus.knowledge_mastery where user_id=${second.data.user.id}`)[0].total, 0);
   assert.equal((await request("/api/police/attempt", answer)).status, 404);
 });

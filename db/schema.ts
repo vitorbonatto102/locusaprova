@@ -118,6 +118,46 @@ export const studyGoals = pgTable("study_goals", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
 }, (table) => [index("study_goals_user_status_idx").on(table.userId, table.status, table.updatedAt)]);
 
+export const studyPlanSettings = pgTable("study_plan_settings", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  trackId: text("track_id").notNull(),
+  examDate: text("exam_date").notNull(),
+  dailyMinutes: integer("daily_minutes").notNull(),
+  availableWeekdaysJson: text("available_weekdays_json").notNull().default("[1,2,3,4,5]"),
+  preparationLevel: text("preparation_level").notNull().default("starting"),
+  timezone: text("timezone").notNull().default("America/Sao_Paulo"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+}, (table) => [
+  uniqueIndex("study_plan_settings_user_track_idx").on(table.userId, table.trackId),
+  index("study_plan_settings_user_updated_idx").on(table.userId, table.updatedAt),
+]);
+
+export const studyPlanActivities = pgTable("study_plan_activities", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  trackId: text("track_id").notNull(),
+  activityDate: text("activity_date").notNull(),
+  kind: text("kind").notNull(),
+  title: text("title").notNull(),
+  focusId: text("focus_id"),
+  focusLabel: text("focus_label"),
+  reason: text("reason").notNull(),
+  estimatedMinutes: integer("estimated_minutes").notNull(),
+  actualMinutes: integer("actual_minutes"),
+  source: text("source").notNull().default("adaptive"),
+  status: text("status").notNull().default("planned"),
+  metadataJson: text("metadata_json").notNull().default("{}"),
+  note: text("note"),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+}, (table) => [
+  index("study_plan_activities_user_track_date_idx").on(table.userId, table.trackId, table.activityDate),
+  index("study_plan_activities_user_status_date_idx").on(table.userId, table.status, table.activityDate),
+]);
+
 export const attempts = pgTable("attempts", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id),

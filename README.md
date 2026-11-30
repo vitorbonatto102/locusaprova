@@ -21,6 +21,7 @@ Plataforma adaptativa para provas. O aluno escolhe o objetivo; o sistema organiz
 - mapa do edital, caderno de erros e revisão antecipada de certezas erradas.
 - CPNU 2 Bloco 5 — Administração: onboarding, diagnóstico, mapa do edital, questões FGV de cinco alternativas, cards de revisão ativa, erros e estudo recomendado.
 - OAB 1ª fase: diagnóstico, mapa de disciplinas, cards de revisão, treinos de múltipla escolha, estudo adaptativo, caderno de erros, dashboard e simulado histórico de 80 questões.
+- plano adaptativo até a prova para todas as trilhas ativas, com calendário semanal, disponibilidade editável, atividades externas, reprogramação de pendências e reta final de consolidação.
 
 ## OAB — 1ª fase
 
@@ -47,6 +48,10 @@ A fila objetiva usa tentativas das últimas três semanas, com maior peso para a
 ### Motor de memória por assunto e subassunto
 
 O motor reconstrói o estado a partir de todas as tentativas persistidas do aluno. Acertos em dias, sessões e itens diferentes aumentam a estabilidade; acertos inseguros ou parciais não consolidam; erros com alta confiança antecipam a revisão. O plano diário classifica os nós como consolidados, em risco, instáveis ou para reaprender, mostra os motivos das sugestões e respeita os minutos disponíveis. A OAB 2ª fase Penal usa crédito parcial por habilidade e mantém essa evidência separada da objetiva. O indicador numérico interno não é exibido como probabilidade ou percentual de retenção. Consulte [algoritmo, dados, auditoria e limitações](docs/product/adaptive-study-engine.md).
+
+### Plano adaptativo até a prova
+
+O aluno informa data, minutos por dia, dias disponíveis e nível de preparação. A plataforma cria a semana usando o estado de memória por assunto, intercala conteúdo novo, questões, revisões e simulados e muda o mix nas fases de intensificação, consolidação e reta final. Dias não concluídos são distribuídos na próxima janela disponível; alterações de rotina substituem apenas atividades futuras, sem apagar conclusões, tentativas ou domínio. A segunda fase Penal inclui escrita manual e consulta ao Vade Mecum, e qualquer trilha aceita atividades externas registradas pelo aluno. O plano fica separado por usuário e objetivo. Veja [regras, persistência e limitações](docs/product/adaptive-study-plan.md).
 
 ### QA com banco descartável
 
@@ -134,6 +139,7 @@ npm run seed:police
 - `app/api/attempts`: correção, persistência e reagendamento;
 - `app/api/progress`: agregados de domínio, erros e tentativas;
 - `app/api/daily-plan`: montagem da fila diária por habilidade;
+- `app/api/study-plan`: configuração, materialização semanal e atualização das atividades até a prova;
 - `app/api/simulations`: correção e histórico de simulados completos;
 - `data/exam-units.json`: corpus completo e rastreável de 100 unidades;
 - `data/knowledge-graph.json`: relações tese ↔ prova ↔ habilidade ↔ fundamento;
@@ -157,6 +163,7 @@ O sistema usa avaliação determinística como fonte da verdade. Uma futura IA s
 - [Plano de generalização](docs/architecture/generalization-plan.md)
 - [Pesquisa PF Agente 2025](docs/research/pf-agent-2025.md)
 - [Motor adaptativo genérico](docs/product/adaptive-study-engine.md)
+- [Plano adaptativo até a prova](docs/product/adaptive-study-plan.md)
 - [Jornada policial](docs/product/police-track.md)
 
 ## Limites editoriais

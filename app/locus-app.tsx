@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowRight, BarChart3, BookOpen, Check, ChevronRight, Clock3, Crosshair, ExternalLink, FileCheck2, Gauge, LayoutDashboard, Lightbulb, ListChecks, LogOut, NotebookPen, Pause, Play, RotateCcw, Search, ShieldCheck, Target, TimerReset, Trophy, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, BarChart3, BookOpen, CalendarDays, Check, ChevronRight, Clock3, Crosshair, ExternalLink, FileCheck2, Gauge, LayoutDashboard, Lightbulb, ListChecks, LogOut, NotebookPen, Pause, Play, RotateCcw, Search, ShieldCheck, Target, TimerReset, Trophy, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,9 +21,10 @@ import { StudyOnboarding, type StudyProfile } from "@/components/locus/onboardin
 import { PoliceComparison, PoliceDashboard, PoliceErrorNotebook, PoliceExamOverview, PoliceKnowledgeMap, PolicePerformance, PoliceReviews, PoliceSession } from "@/components/locus/police-study";
 import { CpnuStudy, type CpnuView } from "@/components/locus/cpnu-study";
 import { OabFirstStudy, type OabFirstView } from "@/components/locus/oab-first-study";
+import { AdaptiveStudyPlan, StudyPlanWidget } from "@/components/locus/adaptive-study-plan";
 import { createClient } from "@/lib/supabase/client";
 
-type View = "today" | "diagnostic" | "train" | "reviews" | "compare" | "mastery" | "radar" | "exam" | "errors" | "performance" | "library" | "simulator";
+type View = "today" | "plan" | "diagnostic" | "train" | "reviews" | "compare" | "mastery" | "radar" | "exam" | "errors" | "performance" | "library" | "simulator";
 type Exercise = (typeof exercises)[number];
 type Feedback = ReturnType<typeof evaluateRubric> & { category?: string; nextReviewAt?: string; persisted?: boolean };
 type ProgressData = {
@@ -33,24 +34,24 @@ type ProgressData = {
 };
 
 const nav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: "today", label: "Hoje", icon: LayoutDashboard }, { id: "train", label: "Treinos", icon: Crosshair },
+  { id: "today", label: "Hoje", icon: LayoutDashboard }, { id: "plan", label: "Plano até a prova", icon: CalendarDays }, { id: "train", label: "Treinos", icon: Crosshair },
   { id: "mastery", label: "Mapa de domínio", icon: Target }, { id: "radar", label: "Radar FGV", icon: BarChart3 },
   { id: "errors", label: "Caderno de erros", icon: NotebookPen }, { id: "library", label: "Biblioteca", icon: BookOpen },
 ];
 const policeNav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: "today", label: "Hoje", icon: LayoutDashboard }, { id: "train", label: "Treino adaptativo", icon: Crosshair },
+  { id: "today", label: "Hoje", icon: LayoutDashboard }, { id: "plan", label: "Plano até a prova", icon: CalendarDays }, { id: "train", label: "Treino adaptativo", icon: Crosshair },
   { id: "reviews", label: "Revisar hoje", icon: TimerReset }, { id: "mastery", label: "Mapa do edital", icon: Target }, { id: "exam", label: "A prova", icon: FileCheck2 },
   { id: "compare", label: "PF × PRF", icon: BarChart3 },
   { id: "errors", label: "Caderno de erros", icon: NotebookPen }, { id: "performance", label: "Desempenho", icon: Gauge },
 ];
 const cpnuNav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: "today", label: "Estudo de hoje", icon: LayoutDashboard }, { id: "train", label: "Questões", icon: Crosshair },
+  { id: "today", label: "Estudo de hoje", icon: LayoutDashboard }, { id: "plan", label: "Plano até a prova", icon: CalendarDays }, { id: "train", label: "Questões", icon: Crosshair },
   { id: "reviews", label: "Revisões de hoje", icon: TimerReset }, { id: "mastery", label: "Mapa do Bloco", icon: Target },
   { id: "errors", label: "Erros", icon: NotebookPen }, { id: "exam", label: "A prova", icon: FileCheck2 },
   { id: "performance", label: "Domínio", icon: Gauge },
 ];
 const oabFirstNav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: "today", label: "Estudo de hoje", icon: LayoutDashboard }, { id: "train", label: "Questões", icon: Crosshair },
+  { id: "today", label: "Estudo de hoje", icon: LayoutDashboard }, { id: "plan", label: "Plano até a prova", icon: CalendarDays }, { id: "train", label: "Questões", icon: Crosshair },
   { id: "reviews", label: "Cards de revisão", icon: TimerReset }, { id: "mastery", label: "Disciplinas", icon: Target },
   { id: "errors", label: "Caderno de erros", icon: NotebookPen }, { id: "performance", label: "Desempenho", icon: Gauge },
   { id: "exam", label: "A prova", icon: FileCheck2 }, { id: "simulator", label: "Simulado · 80", icon: ListChecks },
@@ -125,7 +126,43 @@ export default function LocusApp({ accountName }: { accountName: string }) {
   useWebMCP(setView, isPolice || isCpnu || isOabFirst);
   const startReview = (topicId: string) => { setPoliceReviewTopic(topicId); setView("simulator"); };
   const signOut = async () => { await createClient().auth.signOut(); router.replace("/login"); router.refresh(); };
-  return <main className="min-h-screen bg-[var(--canvas)] text-[var(--ink)]"><Sidebar view={view} setView={setView} track={currentTrack} openOnboarding={() => setOnboarding(true)} /><section className="lg:pl-[248px]"><Header track={currentTrack} accountName={profile?.name || accountName} openOnboarding={() => setOnboarding(true)} onSignOut={signOut} /><MobileNav view={view} setView={setView} police={isPolice} cpnu={isCpnu} oabFirst={isOabFirst} /><div className="mx-auto max-w-[1420px] px-4 py-6 sm:px-8 lg:px-10 lg:py-9">{isOabFirst ? <OabFirstStudy view={view as OabFirstView} setView={setView} minutes={profile?.dailyMinutes ?? 30} /> : isCpnu ? <CpnuStudy view={view as CpnuView} setView={setView} minutes={profile?.dailyMinutes ?? 30} reviewTopic={policeReviewTopic} startReview={startReview} /> : isPolice ? <>{view === "today" && <PoliceDashboard setView={setView} minutes={profile?.dailyMinutes ?? 30} startReview={startReview} />}{view === "diagnostic" && <PoliceSession mode="diagnostic" setView={setView} minutes={profile?.dailyMinutes ?? 30} />}{view === "train" && <PoliceSession mode="daily" setView={setView} minutes={profile?.dailyMinutes ?? 30} />}{view === "reviews" && <PoliceReviews setView={setView} startReview={startReview} />}{view === "compare" && <PoliceComparison />}{view === "mastery" && <PoliceKnowledgeMap />}{view === "exam" && <PoliceExamOverview />}{view === "errors" && <PoliceErrorNotebook setView={setView} />}{view === "performance" && <PolicePerformance />}{view === "simulator" && <PoliceSession mode="review" topicId={policeReviewTopic} setView={setView} minutes={10} />}</> : <>{view === "today" && <DailyDashboard setView={setView} minutes={profile?.dailyMinutes ?? 30} />}{view === "train" && <AdaptiveTraining setView={setView} />}{view === "mastery" && <SkillMasteryMap />}{view === "radar" && <Radar />}{view === "errors" && <AdaptiveErrorNotebook setView={setView} />}{view === "library" && <Library />}{view === "simulator" && <RealSimulator />}</>}</div></section>{onboarding && <StudyOnboarding initialProfile={profile} onClose={() => setOnboarding(false)} onComplete={(nextProfile, track) => { setProfile(nextProfile); setOnboarding(false); setPoliceReviewTopic(null); setView(((track.examFamilyId === "public-exams" && ["police", "cpnu"].includes(track.stageId))) && track.contentStatus === "complete" ? "diagnostic" : "today"); }} />}</main>;
+  return (
+    <main className="min-h-screen bg-[var(--canvas)] text-[var(--ink)]">
+      <Sidebar view={view} setView={setView} track={currentTrack} openOnboarding={() => setOnboarding(true)} />
+      <section className="lg:pl-[248px]">
+        <Header track={currentTrack} accountName={profile?.name || accountName} openOnboarding={() => setOnboarding(true)} onSignOut={signOut} />
+        <MobileNav view={view} setView={setView} police={isPolice} cpnu={isCpnu} oabFirst={isOabFirst} />
+        <div className="mx-auto max-w-[1420px] px-4 py-6 sm:px-8 lg:px-10 lg:py-9">
+          {view === "today" && <StudyPlanWidget key={currentTrack.id} setView={setView} />}
+          {view === "plan" ? <AdaptiveStudyPlan key={currentTrack.id} setView={setView} /> : isOabFirst ? (
+            <OabFirstStudy view={view as OabFirstView} setView={setView} minutes={profile?.dailyMinutes ?? 30} />
+          ) : isCpnu ? (
+            <CpnuStudy view={view as CpnuView} setView={setView} minutes={profile?.dailyMinutes ?? 30} reviewTopic={policeReviewTopic} startReview={startReview} />
+          ) : isPolice ? <>
+            {view === "today" && <PoliceDashboard setView={setView} minutes={profile?.dailyMinutes ?? 30} startReview={startReview} />}
+            {view === "diagnostic" && <PoliceSession mode="diagnostic" setView={setView} minutes={profile?.dailyMinutes ?? 30} />}
+            {view === "train" && <PoliceSession mode="daily" setView={setView} minutes={profile?.dailyMinutes ?? 30} />}
+            {view === "reviews" && <PoliceReviews setView={setView} startReview={startReview} />}
+            {view === "compare" && <PoliceComparison />}
+            {view === "mastery" && <PoliceKnowledgeMap />}
+            {view === "exam" && <PoliceExamOverview />}
+            {view === "errors" && <PoliceErrorNotebook setView={setView} />}
+            {view === "performance" && <PolicePerformance />}
+            {view === "simulator" && <PoliceSession mode="review" topicId={policeReviewTopic} setView={setView} minutes={10} />}
+          </> : <>
+            {view === "today" && <DailyDashboard setView={setView} minutes={profile?.dailyMinutes ?? 30} />}
+            {view === "train" && <AdaptiveTraining setView={setView} />}
+            {view === "mastery" && <SkillMasteryMap />}
+            {view === "radar" && <Radar />}
+            {view === "errors" && <AdaptiveErrorNotebook setView={setView} />}
+            {view === "library" && <Library />}
+            {view === "simulator" && <RealSimulator />}
+          </>}
+        </div>
+      </section>
+      {onboarding && <StudyOnboarding initialProfile={profile} onClose={() => setOnboarding(false)} onComplete={(nextProfile, track) => { setProfile(nextProfile); setOnboarding(false); setPoliceReviewTopic(null); setView(((track.examFamilyId === "public-exams" && ["police", "cpnu"].includes(track.stageId))) && track.contentStatus === "complete" ? "diagnostic" : "today"); }} />}
+    </main>
+  );
 }
 
 function Sidebar({ view, setView, track, openOnboarding }: { view: View; setView: (view: View) => void; track: StudyTrack; openOnboarding: () => void }) {

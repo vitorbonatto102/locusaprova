@@ -1,9 +1,10 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
-import { knowledgeMastery, knowledgeReviews, learningErrors, objectiveAttempts, objectiveSessions } from "@/db/schema";
-import { buildAdaptivePlan, buildDiagnosticQuestions } from "@/lib/adaptive-engine.mjs";
+import { knowledgeReviews, learningErrors, objectiveAttempts, objectiveSessions } from "@/db/schema";
+import { buildDiagnosticQuestions } from "@/lib/adaptive-engine.mjs";
+import { buildMemoryPlan, selectQuestionsForTopics } from "@/lib/memory-engine.mjs";
 import { ensurePoliceCatalog, getActivePoliceProgram } from "@/lib/police-context";
-import { getPoliceProgramByTrackId, getPoliceQuestion, publicQuestion } from "@/lib/police-data";
+import { getPoliceProgramByTrackId, getPoliceQuestion, policeQuestions, publicQuestion } from "@/lib/police-data";
 import { ensureUser } from "@/lib/user-context";
 import { getAuthenticatedUser, unauthorized } from "@/lib/auth";
 import { lockLearner } from "@/lib/study-write";
@@ -66,22 +67,19 @@ export async function POST(request: Request) {
       }
       let selected = buildDiagnosticQuestions(program.questions, isOabFirst ? Math.min(20, program.questions.length) : 20);
       if (mode === "daily") {
-        const [mastery, reviews, attempts, errors] = await Promise.all([
-          tx.select().from(knowledgeMastery).where(eq(knowledgeMastery.userId, USER_ID)),
+        const [reviews, attempts, errors] = await Promise.all([
           tx.select().from(knowledgeReviews).where(and(eq(knowledgeReviews.userId, USER_ID), isNull(knowledgeReviews.completedAt))),
-          tx.select().from(objectiveAttempts).where(and(eq(objectiveAttempts.userId, USER_ID), eq(objectiveAttempts.examTargetId, program.targetId))).orderBy(desc(objectiveAttempts.createdAt)).limit(80),
+          tx.select().from(objectiveAttempts).where(eq(objectiveAttempts.userId, USER_ID)),
           tx.select().from(learningErrors).where(and(eq(learningErrors.userId, USER_ID), isNull(learningErrors.resolvedAt))),
         ]);
-        selected = buildAdaptivePlan({ questions: program.questions, mastery, reviews, attempts, errors: errors.filter((row) => program.questions.some((question) => question.id === row.questionId)), minutes: Math.max(10, Math.min(120, Number(payload.minutes) || learner.dailyMinutes)), examDate: learner.goalDate ?? (isOabFirst ? "2027-01-10" : null), now }).map((entry: { question: (typeof program.questions)[number] }) => entry.question);
+        selected = buildMemoryPlan({ questions: program.questions, allQuestions: policeQuestions, reviews, attempts, errors: errors.filter((row) => program.questions.some((question) => question.id === row.questionId)), minutes: Math.max(3, Math.min(120, Number(payload.minutes) || learner.dailyMinutes)), examDate: learner.goalDate ?? (isOabFirst ? "2027-01-10" : null), now }).questions.map((entry: { question: (typeof program.questions)[number] }) => entry.question);
       }
       if (mode.startsWith("review:")) {
-        const pool = payload.topicId ? program.questions.filter((question) => question.topicIds.includes(payload.topicId!)) : [...program.questions];
-        if (isOabFirst) {
-          const errors = await tx.select().from(learningErrors).where(and(eq(learningErrors.userId, USER_ID), isNull(learningErrors.resolvedAt))).orderBy(desc(learningErrors.confidence));
-          const errorIds = new Set(errors.map((error) => error.questionId));
-          pool.sort((a, b) => Number(errorIds.has(b.id)) - Number(errorIds.has(a.id)));
-        }
-        selected = buildDiagnosticQuestions(pool, Math.min(6, pool.length));
+        const history = await tx.select().from(objectiveAttempts).where(eq(objectiveAttempts.userId, USER_ID));
+        const focus = payload.topicId ? program.questions.filter((question) => [...question.topicIds, ...(question.subtopicIds ?? [])].includes(payload.topicId!)) : [];
+        const related = focus.length ? program.questions.filter((question) => question.subjectId === focus[0].subjectId) : program.questions;
+        const pool = related.length >= 3 ? related : program.questions;
+        selected = selectQuestionsForTopics({ topics: [{ id: payload.topicId ?? "", subjectId: focus[0]?.subjectId }], questions: pool, attempts: history, count: Math.min(6, Math.max(3, pool.length)), now, allowRecentFocus: true });
       }
       if (isOabFirst && ["subject", "topic", "random", "set", "wrong", "due"].includes(requestedMode)) {
         let pool = program.questions;

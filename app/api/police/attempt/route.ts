@@ -1,9 +1,10 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { knowledgeMastery, knowledgeReviews, learningErrors, objectiveAttempts, objectiveSessions } from "@/db/schema";
-import { classifyObjectiveError, scoreObjective, updateKnowledgeMastery } from "@/lib/adaptive-engine.mjs";
+import { classifyObjectiveError, scoreObjective } from "@/lib/adaptive-engine.mjs";
+import { objectiveMemoryByNode } from "@/lib/memory-engine.mjs";
 import { ensurePoliceCatalog } from "@/lib/police-context";
-import { getPoliceProgramByTargetId, getPoliceQuestion, publicQuestion } from "@/lib/police-data";
+import { getPoliceProgramByTargetId, getPoliceQuestion, policeQuestions, publicQuestion } from "@/lib/police-data";
 import { ensureUser } from "@/lib/user-context";
 import { getAuthenticatedUser, unauthorized } from "@/lib/auth";
 import { lockLearner } from "@/lib/study-write";
@@ -45,18 +46,21 @@ export async function POST(request: Request) {
       const rawScore = scoreObjective({ strategy: program.notice.objectiveExam.scoringStrategy, answer, correctAnswer: question.correctAnswer });
       const attempt = { id: attemptId, userId: USER_ID, examTargetId: session.examTargetId, questionId: question.id, sessionType: session.sessionType, answerJson: JSON.stringify(answer), isCorrect, rawScore, confidence, durationSeconds: Math.trunc(Math.max(0, Math.min(3600, Number(payload.durationSeconds) || 0))), errorCategory: category, createdAt: now };
       await tx.insert(objectiveAttempts).values(attempt);
+      const history = await tx.select().from(objectiveAttempts).where(eq(objectiveAttempts.userId, USER_ID));
+      const memory = objectiveMemoryByNode(history, policeQuestions);
       if (isCorrect) {
         await tx.update(learningErrors).set({ resolvedAt: now, updatedAt: now }).where(and(eq(learningErrors.userId, USER_ID), eq(learningErrors.questionId, question.id), isNull(learningErrors.resolvedAt)));
       }
       let earliestReviewMs = Number.POSITIVE_INFINITY;
-      for (const nodeId of new Set(question.topicIds)) {
+      for (const nodeId of new Set([...question.topicIds, ...(question.subtopicIds ?? [])])) {
         await tx.update(knowledgeReviews).set({ completedAt: now }).where(and(eq(knowledgeReviews.userId, USER_ID), eq(knowledgeReviews.knowledgeNodeId, nodeId), isNull(knowledgeReviews.completedAt)));
         const [prior] = await tx.select().from(knowledgeMastery).where(and(eq(knowledgeMastery.userId, USER_ID), eq(knowledgeMastery.knowledgeNodeId, nodeId))).limit(1);
-        const next = updateKnowledgeMastery({ priorMastery: prior?.mastery ?? 0, priorStability: prior?.stabilityDays ?? 0.5, evidenceCount: prior?.evidenceCount ?? 0, isCorrect, confidence, difficulty: question.difficulty, now });
+        const next = memory.get(nodeId);
+        if (!next) continue;
         const [pendingError] = await tx.select().from(learningErrors).where(and(eq(learningErrors.userId, USER_ID), eq(learningErrors.knowledgeNodeId, nodeId), isNull(learningErrors.resolvedAt))).orderBy(asc(learningErrors.nextReviewAt)).limit(1);
         const reviewAt = pendingError && pendingError.nextReviewAt < next.nextReviewAt ? pendingError.nextReviewAt : next.nextReviewAt;
         earliestReviewMs = Math.min(earliestReviewMs, reviewAt.getTime());
-        const progress = { mastery: next.mastery, stabilityDays: next.stabilityDays, evidenceCount: next.evidenceCount, state: next.state, nextReviewAt: reviewAt, lastReviewedAt: now, updatedAt: now };
+        const progress = { mastery: next.strength, stabilityDays: next.stabilityDays, evidenceCount: next.evidenceCount, state: next.state, nextReviewAt: reviewAt, lastReviewedAt: now, updatedAt: now };
         await tx.insert(knowledgeMastery).values({ id: prior?.id ?? crypto.randomUUID(), userId: USER_ID, knowledgeNodeId: nodeId, ...progress }).onConflictDoUpdate({ target: [knowledgeMastery.userId, knowledgeMastery.knowledgeNodeId], set: progress });
         await tx.insert(knowledgeReviews).values({ id: `${attemptId}:${nodeId}`, userId: USER_ID, knowledgeNodeId: nodeId, questionId: question.id, reason: isCorrect ? "spaced-repetition" : category ?? "error", scheduledFor: reviewAt, completedAt: null, createdAt: now });
         if (!isCorrect && nodeId === question.topicIds[0]) await tx.insert(learningErrors).values({ id: crypto.randomUUID(), userId: USER_ID, attemptId, questionId: question.id, knowledgeNodeId: nodeId, category: category ?? "knowledge-gap", suggestedCategory: category ?? "knowledge-gap", confidence, suspectedMisconception: question.misconception, nextReviewAt: next.nextReviewAt, resolvedAt: null, createdAt: now, updatedAt: now });

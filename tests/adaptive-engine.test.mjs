@@ -91,6 +91,6 @@ test("PRF 2021 tem 14 disciplinas, conteúdo não jurídico funcional e domínio
   assert.equal(overlap.shared.length, 29);
   const sharedSubject = aggregateKnowledgeTree(prfNotice.knowledgeTree, [{ knowledgeNodeId: "const-public-security", mastery: 0.8, evidenceCount: 5 }]).find((subject) => subject.id === "subject-constitutional");
   assert.equal(sharedSubject.topics.find((topic) => topic.id === "const-public-security")?.mastery, 0.8);
-  const cards = buildReviewCards({ tree: prfNotice.knowledgeTree, questions: prfQuestions, mastery: [{ knowledgeNodeId: "traffic-general-rules", mastery: 0.8, evidenceCount: 5 }], reviews: [], errors: [] });
-  assert.equal(cards.find((card) => card.topicId === "traffic-general-rules")?.state, "forte");
+  const cards = buildReviewCards({ tree: prfNotice.knowledgeTree, questions: prfQuestions, mastery: [{ knowledgeNodeId: "traffic-general-rules", mastery: 0.8, evidenceCount: 5, state: "consolidated" }], reviews: [], errors: [] });
+  assert.equal(cards.find((card) => card.topicId === "traffic-general-rules")?.state, "consolidado");
 });

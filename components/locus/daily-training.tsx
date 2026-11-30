@@ -13,7 +13,7 @@ type Activity = {
   id: string; unitId: string | null; examLabel: string; title: string; kind: string; prompt: string; question: string; answer: string;
   rubric: { criterion: string; points: number; required_terms: string[]; scoring: string }[];
   estimatedMinutes: number; source: { url?: string | null; page_start?: number | null; publisher: string }; validationStatus: string;
-  options?: string[] | null; hints?: string[] | null;
+  options?: string[] | null; hints?: string[] | null; reason?: string; reasons?: string[];
 };
 type Plan = { date: string; estimatedMinutes: number; activityCount: number; activities: Activity[]; groups: { name: string; count: number; minutes: number }[]; rationale: string };
 type Feedback = ReturnType<typeof evaluateRubric> & { category?: string; nextReviewAt?: string; persisted?: boolean; pointsLeft?: number; correctiveActivity?: string };
@@ -46,9 +46,9 @@ function useDailyPlan(minutes = 30) {
 
 export function DailyDashboard({ setView, minutes = 30 }: { setView: (view: View) => void; minutes?: number }) {
   const { plan, error } = useDailyPlan(minutes);
-  const [average, setAverage] = useState(0);
+  const [memory, setMemory] = useState({ consolidated: 0, atRisk: 0, relearn: 0 });
   const [activeSession, setActiveSession] = useState<TrainingSession | null>(null);
-  useEffect(() => { fetch("/api/progress", { cache: "no-store" }).then((response) => response.ok ? response.json() : null).then((data) => setAverage(Math.round((data?.average ?? 0) * 100))).catch(() => {}); }, []);
+  useEffect(() => { fetch("/api/progress", { cache: "no-store" }).then((response) => response.ok ? response.json() : null).then((data) => { const rows = data?.mastery ?? []; setMemory({ consolidated: rows.filter((row: { state: string }) => row.state === "consolidated").length, atRisk: rows.filter((row: { state: string }) => row.state === "at-risk").length, relearn: rows.filter((row: { state: string }) => ["relearn", "misconception"].includes(row.state)).length }); }).catch(() => {}); }, []);
   useEffect(() => { fetch("/api/training-session", { cache: "no-store" }).then((response) => response.ok ? response.json() : null).then((data) => setActiveSession(data?.session ?? null)).catch(() => {}); }, []);
   const start = (minutes: number) => { window.localStorage.setItem("locus-session-minutes", String(minutes)); setView("train"); };
   return <>
@@ -57,10 +57,11 @@ export function DailyDashboard({ setView, minutes = 30 }: { setView: (view: View
       <section className="focus-card rounded-[28px] bg-[var(--navy)] p-6 text-white shadow-[0_18px_60px_rgba(15,32,57,.18)] sm:p-8"><div className="flex min-h-[350px] flex-col">
         <div className="flex items-center justify-between"><div className="flex items-center gap-2 text-sm font-semibold text-white/70"><Clock3 className="size-4" />Revisão de hoje · {plan?.estimatedMinutes ?? "—"} min</div><Badge className="border-0 bg-white/10 text-white">{plan?.activityCount ?? "—"} atividades</Badge></div>
         <div className="mt-8 grid flex-1 gap-3 sm:grid-cols-2">{plan?.groups.map((group, index) => <div key={group.name} className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.055] p-4"><span className="grid size-9 place-items-center rounded-xl bg-white/10 font-display text-sm font-semibold">{String(index + 1).padStart(2, "0")}</span><div className="min-w-0 flex-1"><p className="font-semibold">{group.name}</p><p className="mt-1 text-xs text-white/55">{group.count} atividade{group.count === 1 ? "" : "s"}</p></div><span className="text-xs font-semibold text-white/50">{group.minutes} min</span></div>)}</div>
+        <div className="mt-4 space-y-1 text-xs text-white/70">{plan?.activities.slice(0, 3).map((item) => <p key={item.id}>{item.title} · {item.reason ?? "Prática variada"}</p>)}</div>
         {error && <p className="mt-4 flex items-center gap-2 text-sm text-amber-200"><AlertTriangle className="size-4" />Não foi possível carregar a agenda agora.</p>}
         <div className="mt-7 flex flex-wrap items-center gap-4"><Button onClick={() => start(activeSession?.requestedMinutes ?? minutes)} disabled={!plan && !activeSession} className="h-12 rounded-xl bg-[var(--acid)] px-6 font-bold text-[var(--navy)] hover:bg-[#c9f277]"><Play className="mr-1 size-4 fill-current" />{activeSession ? `Continuar treino · ${activeSession.currentIndex + 1}/${activeSession.activities.length}` : "Começar treino"}</Button><p className="text-xs text-white/50">{activeSession ? "Seu rascunho e o ponto da sessão estão salvos." : plan?.rationale ?? "Calculando prioridade…"}</p></div>
       </div></section>
-      <section className="rounded-[28px] border bg-white p-6 sm:p-7"><div className="flex items-start justify-between"><div><p className="eyebrow">Domínio observado</p><p className="font-display mt-2 text-5xl font-semibold tracking-[-0.06em]">{average}<span className="text-2xl text-[var(--muted-ink)]">%</span></p></div><div className="grid size-11 place-items-center rounded-2xl bg-[var(--acid-soft)]"><Trophy className="size-5" /></div></div><p className="mt-5 text-sm leading-6 text-[var(--muted-ink)]">Começa em zero e muda apenas com tentativas persistidas. Recorrência histórica tem peso secundário.</p><div className="mt-6 rounded-2xl bg-[var(--mist)] p-4"><p className="eyebrow">Como funciona amanhã</p><p className="mt-2 font-semibold">Itens dominados recuam; itens vencidos e erros confiantes sobem.</p><p className="mt-1 text-sm leading-6 text-[var(--muted-ink)]">A rotação diária evita repetir sempre a mesma habilidade.</p></div></section>
+      <section className="rounded-[28px] border bg-white p-6 sm:p-7"><div className="flex items-start justify-between"><div><p className="eyebrow">Habilidades consolidadas</p><p className="font-display mt-2 text-5xl font-semibold tracking-[-0.06em]">{memory.consolidated}</p></div><div className="grid size-11 place-items-center rounded-2xl bg-[var(--acid-soft)]"><Trophy className="size-5" /></div></div><p className="mt-5 text-sm leading-6 text-[var(--muted-ink)]">Em risco: {memory.atRisk} · Para reaprender: {memory.relearn}. O estado considera recuperação espaçada, confiança e crédito parcial.</p><div className="mt-6 rounded-2xl bg-[var(--mist)] p-4"><p className="eyebrow">Como funciona amanhã</p><p className="mt-2 font-semibold">Itens dominados recuam; itens vencidos e erros confiantes sobem.</p><p className="mt-1 text-sm leading-6 text-[var(--muted-ink)]">A rotação diária evita repetir sempre a mesma habilidade.</p></div></section>
     </div>
   </>;
 }

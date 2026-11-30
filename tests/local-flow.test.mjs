@@ -79,9 +79,16 @@ test("fluxo HTTP em banco descartável: cadastro, diagnóstico, revisão, simula
   assert.ok(overview.plan.some((row) => row.reasons.includes("Revisão vencida")));
   const micro = await ok("/api/police/session", { mode: "review", topicId });
   assert.ok(micro.session.total >= 3 && micro.session.total <= 6);
-  assert.equal(micro.session.question.id, session.question.id);
-  await ok("/api/police/attempt", { ...answer, sessionId: micro.session.id, answer: right });
-  assert.equal((await ok("/api/police/errors")).errors.length, 0);
+  assert.ok(micro.session.question.topicIds.includes(topicId));
+  let reviewQuestion = micro.session.question;
+  let correctedOriginal = false;
+  for (let index = 0; index < micro.session.total; index += 1) {
+    const [item] = await sql`select correct_answer_json from locus.question_bank where id=${reviewQuestion.id}`;
+    const result = await ok("/api/police/attempt", { sessionId: micro.session.id, questionId: reviewQuestion.id, answer: JSON.parse(item.correct_answer_json), confidence: 4 });
+    if (reviewQuestion.id === session.question.id) correctedOriginal = true;
+    reviewQuestion = result.session.nextQuestion;
+  }
+  if (correctedOriginal) assert.equal((await ok("/api/police/errors")).errors.length, 0);
   assert.equal((await ok("/api/police/overview")).stats.dueReviews, 0);
   const [pending] = await sql`select count(*)::integer as total from locus.knowledge_reviews where user_id=${userId} and knowledge_node_id=${topicId} and completed_at is null`;
   assert.equal(pending.total, 1);
@@ -100,6 +107,9 @@ test("fluxo HTTP em banco descartável: cadastro, diagnóstico, revisão, simula
   await ok("/api/profile", { trackId: "oab-second-phase-penal" });
   const penal = await ok("/api/attempts", { exerciseId: "piece-46-response", answer: "Resposta à acusação, arts. 396 e 396-A do CPP.", confidence: 4 });
   assert.ok(penal.evaluation.score > 0);
+  const penalPlan = await ok("/api/daily-plan?minutes=10");
+  assert.ok(penalPlan.estimatedMinutes <= 10);
+  assert.ok(penalPlan.activities.every((item) => typeof item.reason === "string"));
   const activity = "adaptive-piece-resposta-acusacao";
   const dailyRequest = { action: "start", activityIds: [activity, "adaptive-piece-apelacao"] };
   const [daily, dailyReplay] = await Promise.all([ok("/api/training-session", dailyRequest), ok("/api/training-session", dailyRequest)]);
@@ -125,12 +135,13 @@ test("fluxo HTTP em banco descartável: cadastro, diagnóstico, revisão, simula
   assert.equal(Math.abs(pfResult.attempt.rawScore), 1);
   assert.equal((await ok("/api/police/session?mode=diagnostic")).session.currentIndex, 1);
   await ok("/api/profile", { trackId: "oab-first-phase" });
-  assert.equal((await ok("/api/police/overview")).stats.attempts, 21);
+  assert.equal((await ok("/api/police/overview")).stats.attempts, 20 + micro.session.total);
   assert.ifError((await auth.auth.signOut()).error);
   const second = await auth.auth.signUp({ ...credentials, email: `qa-${randomUUID()}@example.test` });
   assert.ifError(second.error);
   await ok("/api/profile", { trackId: "oab-first-phase" });
   assert.equal((await ok("/api/police/overview")).stats.attempts, 0);
   assert.equal((await ok("/api/oab-first/simulations")).simulations.length, 0);
+  assert.equal((await sql`select count(*)::integer as total from locus.knowledge_mastery where user_id=${second.data.user.id}`)[0].total, 0);
   assert.equal((await request("/api/police/attempt", answer)).status, 404);
 });

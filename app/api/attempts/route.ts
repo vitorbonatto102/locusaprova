@@ -6,7 +6,8 @@ import units from "@/data/exam-units.json";
 import confusionPairs from "@/data/confusion-pairs.json";
 import adaptiveDrills from "@/data/oab-penal/adaptive-drills.json";
 import { resolveTrainingItem } from "@/lib/corpus.mjs";
-import { classifyError, evaluateRubric, scheduleReview } from "@/lib/learning.mjs";
+import { classifyError, evaluateRubric } from "@/lib/learning.mjs";
+import { penalMemoryBySkill } from "@/lib/memory-engine.mjs";
 import { ensureUser, getActiveTrackId } from "@/lib/user-context";
 import { getAuthenticatedUser, unauthorized } from "@/lib/auth";
 import { lockLearner } from "@/lib/study-write";
@@ -59,11 +60,17 @@ export async function POST(request: Request) {
         const [session] = await tx.select().from(trainingSessions).where(and(eq(trainingSessions.id, payload.sessionId), eq(trainingSessions.userId, USER_ID), eq(trainingSessions.trackId, trackId), eq(trainingSessions.status, "active")));
         if (!session || !JSON.parse(session.activityIdsJson).includes(exercise.id)) return Response.json({ error: "Atividade fora da sessão" }, { status: 409 });
       }
+      const historical = await tx.select().from(attempts).where(and(eq(attempts.userId, USER_ID), eq(attempts.trackId, trackId)));
+      const memory = penalMemoryBySkill([...historical, { id, exerciseId: exercise.id, score: evaluation.score, maxScore: evaluation.maxScore, confidence, createdAt: now }],
+        (exerciseId: string) => resolveTrainingItem(exerciseId, units, confusionPairs, exercises, adaptiveDrills) ?? (exercises.find((item) => item.id === exerciseId) ? { skillIds: [exerciseId], kind: "legacy" } : null));
       const schedules = [];
       for (const skillId of skillIds) {
         const masteryId = `${USER_ID}:${trackId}:${skillId}`;
         const [prior] = await tx.select().from(mastery).where(and(eq(mastery.userId, USER_ID), eq(mastery.trackId, trackId), eq(mastery.skillId, skillId))).limit(1);
-        const schedule = scheduleReview({ previousStability: prior?.stabilityDays ?? 1, previousMastery: prior?.mastery ?? 0, ratio: evaluation.ratio, confidence, now });
+        const next = memory.get(skillId);
+        if (!next) continue;
+        const schedule = { mastery: next.strength, stabilityDays: next.stabilityDays, nextReviewAt: next.nextReviewAt, state: next.state,
+          intervalDays: (next.nextReviewAt.getTime() - now.getTime()) / 86_400_000, highConfidenceError: evaluation.ratio < 0.6 && confidence >= 4 };
         schedules.push({ skillId, ...schedule });
         await tx.insert(mastery).values({
           id: prior?.id ?? masteryId, userId: USER_ID, trackId, skillId, mastery: schedule.mastery,

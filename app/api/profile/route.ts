@@ -6,6 +6,7 @@ import { ensurePoliceCatalog } from "@/lib/police-context";
 import { getPoliceProgramByTrackId } from "@/lib/police-data";
 import { ensureUser } from "@/lib/user-context";
 import { getAuthenticatedUser, unauthorized } from "@/lib/auth";
+import { lockLearner } from "@/lib/study-write";
 
 function serializeGoal(goal: typeof studyGoals.$inferSelect | undefined) {
   if (!goal) return null;
@@ -66,33 +67,36 @@ export async function POST(request: Request) {
     const now = new Date();
     await ensureUser(db, userIdentity, now);
     const policeProgram = getPoliceProgramByTrackId(track.id);
-    if (policeProgram) {
-      await ensurePoliceCatalog(db, now);
-      await db.update(userExamTargets).set({ isPrimary: false, updatedAt: now }).where(eq(userExamTargets.userId, USER_ID));
+    if (policeProgram) await ensurePoliceCatalog(db, now);
+    return await db.transaction(async (tx) => {
+      const learner = await lockLearner(tx, USER_ID);
+      await tx.update(userExamTargets).set({ isPrimary: false, updatedAt: now }).where(and(eq(userExamTargets.userId, USER_ID), eq(userExamTargets.isPrimary, true)));
       const experienceLevel = ["starting", "studying", "advanced"].includes(payload.experienceLevel ?? "") ? payload.experienceLevel! : "starting";
-      await db.insert(userExamTargets).values({ id: crypto.randomUUID(), userId: USER_ID, examTargetId: policeProgram.targetId, isPrimary: true, status: "active", experienceLevel, createdAt: now, updatedAt: now }).onConflictDoUpdate({ target: [userExamTargets.userId, userExamTargets.examTargetId], set: { isPrimary: true, status: "active", experienceLevel, updatedAt: now } });
-    }
-    await db.update(studyGoals).set({ status: "inactive", updatedAt: now }).where(and(eq(studyGoals.userId, USER_ID), eq(studyGoals.status, "active")));
-    const goalId = crypto.randomUUID();
-    await db.insert(studyGoals).values({
-      id: goalId,
-      userId: USER_ID,
-      trackId: track.id,
-      examDate,
-      dailyMinutes,
-      selfReportedDifficultyJson: JSON.stringify(difficulties),
-      status: "active",
-      createdAt: now,
-      updatedAt: now,
+      if (policeProgram) {
+        await tx.insert(userExamTargets).values({ id: crypto.randomUUID(), userId: USER_ID, examTargetId: policeProgram.targetId, isPrimary: true, status: "active", experienceLevel, createdAt: now, updatedAt: now }).onConflictDoUpdate({ target: [userExamTargets.userId, userExamTargets.examTargetId], set: { isPrimary: true, status: "active", experienceLevel, updatedAt: now } });
+      }
+      await tx.update(studyGoals).set({ status: "inactive", updatedAt: now }).where(and(eq(studyGoals.userId, USER_ID), eq(studyGoals.status, "active")));
+      const goalId = crypto.randomUUID();
+      await tx.insert(studyGoals).values({
+        id: goalId,
+        userId: USER_ID,
+        trackId: track.id,
+        examDate,
+        dailyMinutes,
+        selfReportedDifficultyJson: JSON.stringify(difficulties),
+        status: "active",
+        createdAt: now,
+        updatedAt: now,
+      });
+      await tx.update(users).set({
+        activeTrackId: track.id,
+        goalDate: examDate,
+        dailyMinutes,
+        weeklyMinutes: dailyMinutes * 5,
+        onboardingCompletedAt: now,
+      }).where(eq(users.id, USER_ID));
+      return Response.json({ profile: { name: learner.name, activeTrackId: track.id, goalDate: examDate, dailyMinutes, experienceLevel, onboardingComplete: true, goal: { id: goalId, trackId: track.id, examDate, dailyMinutes, difficulties } }, track }, { status: 201 });
     });
-    await db.update(users).set({
-      activeTrackId: track.id,
-      goalDate: examDate,
-      dailyMinutes,
-      weeklyMinutes: dailyMinutes * 5,
-      onboardingCompletedAt: now,
-    }).where(eq(users.id, USER_ID));
-    return Response.json({ profile: { activeTrackId: track.id, goalDate: examDate, dailyMinutes, experienceLevel: payload.experienceLevel ?? "starting", onboardingComplete: true, goal: { id: goalId, trackId: track.id, examDate, dailyMinutes, difficulties } }, track }, { status: 201 });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Não foi possível salvar o objetivo." }, { status: 500 });
   }

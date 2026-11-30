@@ -16,6 +16,7 @@
       "description": "Preparação orientada por carreira, edital e banca.",
       "pathways": [
         { "id": "police", "label": "Polícia", "description": "Carreiras policiais e segurança pública." },
+        { "id": "cpnu", "label": "CPNU", "description": "Concurso nacional por blocos temáticos; referência CPNU 2 (2025)." },
         { "id": "courts", "label": "Tribunais", "description": "Tribunais, ministérios públicos e defensorias." },
         { "id": "tax", "label": "Fiscal", "description": "Fiscos, controle e auditoria." },
         { "id": "legal", "label": "Jurídica", "description": "Magistratura, MP, advocacias públicas e procuradorias." },
@@ -54,13 +55,13 @@
       "specializationId": null,
       "specializationLabel": "Prova objetiva",
       "shortLabel": "OAB · 1ª fase",
-      "contentStatus": "planned",
-      "contentNote": "Estrutura pronta para receber questões e fontes validadas por disciplina.",
-      "examCount": 0,
+      "contentStatus": "complete",
+      "contentNote": "48º EOU como edital de referência; mapa curado de 20 disciplinas, banco inicial progressivo e simulado histórico oficial do 47º EOU, tipo 1.",
+      "examCount": 1,
       "simulationMode": "objective-screen",
-      "subjects": ["Ética Profissional", "Direito Constitucional", "Direito Civil", "Processo Civil", "Direito Penal", "Processo Penal", "Direito do Trabalho", "Processo do Trabalho", "Direito Administrativo", "Direito Tributário", "Direito Empresarial", "Direitos Humanos", "Direito Internacional", "ECA", "Direito Ambiental", "Direito do Consumidor", "Filosofia do Direito", "Direito Previdenciário", "Direito Eleitoral", "Direito Financeiro"],
-      "difficultyOptions": ["Ética Profissional", "Direito Constitucional", "Direito Civil", "Processo Civil", "Direito Penal", "Processo Penal", "Direito do Trabalho", "Processo do Trabalho", "Direito Administrativo", "Direito Tributário"],
-      "capabilities": ["daily-adaptive-training", "subject-drills", "objective-questions", "error-notebook", "statute-reading", "frequency-radar", "spaced-review", "objective-simulations"]
+      "subjects": ["Ética Profissional", "Direito Constitucional", "Direito Civil", "Processo Civil", "Direito Penal", "Processo Penal", "Direito do Trabalho", "Processo do Trabalho", "Direito Administrativo", "Direito Tributário", "Direito Empresarial", "Direitos Humanos", "Direito Internacional", "Direito da Criança e do Adolescente", "Direito Ambiental", "Direito do Consumidor", "Filosofia do Direito", "Direito Previdenciário", "Direito Eleitoral", "Direito Financeiro"],
+      "difficultyOptions": ["Ética Profissional", "Direito Constitucional", "Direito Civil", "Processo Civil", "Direito Penal", "Processo Penal", "Direito do Trabalho", "Processo do Trabalho", "Direito Administrativo", "Direito Tributário", "Direito Empresarial", "Direitos Humanos", "Direito Internacional", "Direito da Criança e do Adolescente", "Direito Ambiental", "Direito do Consumidor", "Filosofia do Direito", "Direito Previdenciário", "Direito Eleitoral", "Direito Financeiro"],
+      "capabilities": ["syllabus-planning", "initial-diagnostic", "knowledge-map", "daily-adaptive-training", "subject-drills", "objective-questions", "error-notebook", "spaced-review", "objective-simulations", "official-exam-library"]
     },
     {
       "id": "oab-second-phase-penal",
@@ -231,6 +232,23 @@
       "subjects": ["Língua Portuguesa", "Raciocínio Lógico-Matemático", "Informática", "Física", "Ética e Cidadania", "Geopolítica", "Língua Estrangeira", "Legislação de Trânsito", "Direito Administrativo", "Direito Constitucional", "Direito Penal", "Direito Processual Penal", "Legislação Especial", "Direitos Humanos"],
       "difficultyOptions": ["Legislação de Trânsito", "Física", "Geopolítica", "Língua Portuguesa", "Raciocínio Lógico-Matemático", "Informática", "Direito Administrativo", "Direito Constitucional", "Direito Penal", "Direito Processual Penal", "Legislação Especial", "Direitos Humanos"],
       "capabilities": ["syllabus-planning", "initial-diagnostic", "knowledge-map", "daily-adaptive-training", "subject-drills", "objective-questions", "cebraspe-training", "error-notebook", "spaced-review", "dry-law-retrieval"]
+    },
+    {
+      "id": "public-exams-cpnu-bloco-5",
+      "examFamilyId": "public-exams",
+      "examFamilyLabel": "Concursos públicos",
+      "stageId": "cpnu",
+      "stageLabel": "CPNU",
+      "specializationId": "bloco-5",
+      "specializationLabel": "Bloco 5 — Administração",
+      "shortLabel": "CPNU 2 · Bloco 5",
+      "contentStatus": "complete",
+      "contentNote": "Baseado no CPNU 2 (2025), certame de referência encerrado. Anexo V e prova FGV tipo 1; banco inicial curado, não cobertura integral da prova.",
+      "examCount": 1,
+      "simulationMode": "objective-screen",
+      "subjects": ["Conhecimentos gerais", "Eixo 1 · Gestão governamental", "Eixo 2 · Governança e inovação", "Eixo 3 · Políticas públicas", "Eixo 4 · Finanças e compras", "Eixo 5 · Transparência e cidadão"],
+      "difficultyOptions": ["Conhecimentos gerais", "Gestão de pessoas", "Políticas públicas", "Orçamento", "LAI e LGPD"],
+      "capabilities": ["syllabus-planning", "initial-diagnostic", "knowledge-map", "daily-adaptive-training", "objective-questions", "error-notebook", "spaced-review", "official-exam-library"]
     },
     {
       "id": "public-exams-police-civil",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Clock3, ExternalLink, FileCheck2, ListChecks, Pause, PenLine, Play, RotateCcw } from "lucide-react";
 import unitsData from "@/data/exam-units.json";
 import { ActiveReading } from "./active-reading";
@@ -32,6 +32,7 @@ export function RealSimulator() {
   const [running, setRunning] = useState(false);
   const [seconds, setSeconds] = useState(TOTAL_SECONDS);
   const [saved, setSaved] = useState(false);
+  const runId = useRef<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -62,13 +63,15 @@ export function RealSimulator() {
   }
 
   async function finishReview() {
+    if (saving || saved) return;
+    runId.current ??= crypto.randomUUID();
     setSaving(true);
     setPhase("result");
     try {
       const response = await fetch("/api/simulations", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ examNumber, durationSeconds: TOTAL_SECONDS - seconds, answers: notes, selfAssessment: checkedCriteria }),
+        body: JSON.stringify({ runId: runId.current, examNumber, durationSeconds: TOTAL_SECONDS - seconds, answers: notes, selfAssessment: checkedCriteria }),
       });
       setSaved(response.ok);
     } catch {
@@ -79,6 +82,7 @@ export function RealSimulator() {
   }
 
   function reset() {
+    runId.current = null;
     setPhase("setup");
     setActive(0);
     setReviewIndex(0);
@@ -141,6 +145,6 @@ export function RealSimulator() {
       </section>
     </div>}
 
-    {phase === "result" && <div className="space-y-5"><section className="rounded-[28px] bg-[var(--navy)] p-6 text-white sm:p-8"><p className="text-xs font-bold uppercase tracking-[.12em] text-white/50">Autoavaliação concluída</p><div className="mt-3 flex flex-wrap items-end justify-between gap-4"><div><p className="font-display text-5xl font-semibold">{total.toFixed(2)} <span className="text-2xl text-white/50">/ {possible.toFixed(2)}</span></p><p className="mt-2 text-sm text-white/60">{saving ? "Salvando o treino no histórico…" : saved ? "Treino salvo no seu histórico." : "Resultado calculado; o histórico não pôde ser salvo agora."}</p></div><p className="max-w-lg text-sm leading-6 text-white/60">A nota reflete os critérios que você confirmou no papel. Caligrafia, clareza, coerência e aderência fina ainda exigem revisão humana.</p></div></section>{corrections.map(({ unit, evaluation }) => <section key={unit.id} className="rounded-[24px] border bg-white p-5 sm:p-7"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="eyebrow">{unit.kind === "piece" ? "Peça profissional" : `Questão ${unit.question_number}`}</p><h2 className="font-display mt-1 text-2xl font-semibold">{unit.title}</h2></div><p className="font-display text-2xl font-semibold">{evaluation.score.toFixed(2)} / {evaluation.maxScore.toFixed(2)}</p></div><div className="mt-5 grid gap-2">{evaluation.criteria.map((criterion) => <div key={criterion.criterion} className="flex items-start gap-3 rounded-2xl border p-4"><span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full ${criterion.met ? "bg-[var(--acid)]" : "bg-[var(--mist)] text-[var(--muted-ink)]"}`}>{criterion.met && <Check className="size-3" />}</span><p className="min-w-0 flex-1 text-sm font-semibold leading-6">{criterion.criterion}</p><span className="text-xs font-bold">{criterion.earned.toFixed(2)}/{criterion.possible.toFixed(2)}</span></div>)}</div></section>)}</div>}
+    {phase === "result" && <div className="space-y-5"><section className="rounded-[28px] bg-[var(--navy)] p-6 text-white sm:p-8"><p className="text-xs font-bold uppercase tracking-[.12em] text-white/50">Autoavaliação concluída</p><div className="mt-3 flex flex-wrap items-end justify-between gap-4"><div><p className="font-display text-5xl font-semibold">{total.toFixed(2)} <span className="text-2xl text-white/50">/ {possible.toFixed(2)}</span></p><p className="mt-2 text-sm text-white/60">{saving ? "Salvando o treino no histórico…" : saved ? "Treino salvo no seu histórico." : "Resultado calculado. Falta salvar no histórico."}</p>{!saving && !saved && <Button className="mt-3" onClick={() => void finishReview()}>Tentar salvar novamente</Button>}</div><p className="max-w-lg text-sm leading-6 text-white/60">A nota reflete os critérios que você confirmou no papel. Caligrafia, clareza, coerência e aderência fina ainda exigem revisão humana.</p></div></section>{corrections.map(({ unit, evaluation }) => <section key={unit.id} className="rounded-[24px] border bg-white p-5 sm:p-7"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="eyebrow">{unit.kind === "piece" ? "Peça profissional" : `Questão ${unit.question_number}`}</p><h2 className="font-display mt-1 text-2xl font-semibold">{unit.title}</h2></div><p className="font-display text-2xl font-semibold">{evaluation.score.toFixed(2)} / {evaluation.maxScore.toFixed(2)}</p></div><div className="mt-5 grid gap-2">{evaluation.criteria.map((criterion) => <div key={criterion.criterion} className="flex items-start gap-3 rounded-2xl border p-4"><span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full ${criterion.met ? "bg-[var(--acid)]" : "bg-[var(--mist)] text-[var(--muted-ink)]"}`}>{criterion.met && <Check className="size-3" />}</span><p className="min-w-0 flex-1 text-sm font-semibold leading-6">{criterion.criterion}</p><span className="text-xs font-bold">{criterion.earned.toFixed(2)}/{criterion.possible.toFixed(2)}</span></div>)}</div></section>)}</div>}
   </>;
 }

@@ -1,0 +1,100 @@
+{
+  "id": "cpnu2-bloco-5-2025-anexo-v",
+  "title": "CPNU 2 (2025) — Anexo V — Bloco 5 Administração",
+  "board": "FGV",
+  "year": 2025,
+  "referenceLabel": "CPNU 2 · Bloco 5 · certame de referência (2025)",
+  "publishedAt": "2025-06-30",
+  "retrievedAt": "2026-09-25",
+  "source": {
+    "sourceUrl": "https://conhecimento.fgv.br/sites/default/files/concursos/cpnu2_anexo_blocotematico5_8aret.pdf",
+    "sourceDocument": "Edital ENAP nº 114/2025, Anexo V, retificado em 21/11/2025",
+    "publisher": "MGI / FGV",
+    "validationStatus": "verified"
+  },
+  "supportingSources": [
+    { "label": "Página oficial FGV", "url": "https://conhecimento.fgv.br/cpnu2" },
+    { "label": "Prova objetiva, tipo 1", "url": "https://conhecimento.fgv.br/sites/default/files/concursos/b5501.pdf" },
+    { "label": "Gabarito definitivo retificado", "url": "https://conhecimento.fgv.br/sites/default/files/concursos/cpnu_gabarito_oficial_definitivo_retificado_21.11.2025.pdf" },
+    { "label": "Prova discursiva do bloco", "url": "https://conhecimento.fgv.br/sites/default/files/concursos/bloco-tematico-5-administracao-bl5-tipo-1.pdf" }
+  ],
+  "vacancies": { "blockTotal": 1172, "reserveList": 1000, "immediate": 172 },
+  "stages": [
+    { "name": "Prova objetiva", "character": "eliminatória e classificatória" },
+    { "name": "Prova discursiva", "character": "eliminatória e classificatória" },
+    { "name": "Avaliação de títulos", "character": "conforme cargo/especialidade" }
+  ],
+  "objectiveExam": {
+    "durationMinutes": 300,
+    "totalItems": 90,
+    "questionType": "multiple_choice",
+    "scoringStrategy": "standard_multiple_choice",
+    "scoring": { "correct": 1, "incorrect": 0, "blankOrDouble": 0 },
+    "blocks": [
+      { "id": "general", "label": "Conhecimentos gerais", "items": 30, "minimumScore": 0 },
+      { "id": "specific", "label": "Conhecimentos específicos · 5 eixos", "items": 60, "minimumScore": 0 }
+    ],
+    "minimumTotalScore": 36,
+    "note": "A nota específica usa pesos por eixo e por cargo; o corte e demais regras devem ser consultados no edital geral e no anexo."
+  },
+  "discursiveExam": { "format": "duas questões discursivas", "maximumLines": 30, "maximumScore": 45, "minimumScore": 0, "note": "Exigências e pesos variam por cargo; treino discursivo ainda não implementado." },
+  "subjectsInNotice": [
+    { "name": "Conhecimentos gerais", "block": "general", "contentStatus": "mapped", "sourcePage": 40 },
+    { "name": "Eixo 1 · Estratégia, pessoas, projetos e processos", "block": "axis-1", "contentStatus": "mapped", "sourcePage": 41 },
+    { "name": "Eixo 2 · Riscos, inovação, participação, coordenação e patrimônio", "block": "axis-2", "contentStatus": "mapped", "sourcePage": 41 },
+    { "name": "Eixo 3 · Políticas públicas", "block": "axis-3", "contentStatus": "mapped", "sourcePage": 42 },
+    { "name": "Eixo 4 · AFO, contabilidade e compras públicas", "block": "axis-4", "contentStatus": "mapped", "sourcePage": 42 },
+    { "name": "Eixo 5 · Transparência, dados, comunicação e atendimento", "block": "axis-5", "contentStatus": "mapped", "sourcePage": 43 }
+  ],
+  "knowledgeTree": [
+    { "id": "subject-constitutional", "name": "Estado de Direito e cidadania", "type": "subject", "block": "general", "sourcePage": 40, "topics": [
+      { "id": "const-fundamental-rights", "name": "Direitos e garantias fundamentais", "subtopics": ["Direitos individuais e coletivos", "Direitos sociais", "Nacionalidade e direitos políticos", "Garantias constitucionais"] },
+      { "id": "cpnu-democracy", "name": "Democracia e capacidades estatais", "subtopics": ["Estado Democrático de Direito", "Relações Executivo-Legislativo", "Judicialização", "Memória, verdade e justiça"] }
+    ]},
+    { "id": "subject-cpnu-general-policy", "name": "Políticas públicas · fundamentos", "type": "subject", "block": "general", "sourcePage": 41, "topics": [
+      { "id": "cpnu-policy-cycle", "name": "Ciclo de políticas públicas", "subtopics": ["Agenda e formulação", "Implementação", "Monitoramento e avaliação", "Federalismo e intersetorialidade"] }
+    ]},
+    { "id": "subject-ethics", "name": "Ética e integridade", "type": "subject", "block": "general", "sourcePage": 41, "topics": [
+      { "id": "ethics-values", "name": "Ética, moral e valores", "subtopics": ["Conceitos", "Ética aplicada"] },
+      { "id": "ethics-governance", "name": "Governança e códigos de ética", "subtopics": ["Decreto nº 9.203/2017", "Decretos nº 1.171/1994 e nº 6.029/2007"] },
+      { "id": "cpnu-access-information", "name": "Transparência e acesso à informação", "subtopics": ["Transparência ativa e passiva", "Acesso à informação"] }
+    ]},
+    { "id": "subject-administrative", "name": "Administração pública federal", "type": "subject", "block": "general", "sourcePage": 41, "topics": [
+      { "id": "adm-principles", "name": "Regime jurídico-administrativo", "subtopics": ["Princípios expressos", "Princípios implícitos"] },
+      { "id": "adm-organization", "name": "Organização administrativa", "subtopics": ["Centralização e descentralização", "Administração direta e indireta"] },
+      { "id": "cpnu-federal-systems", "name": "Sistemas estruturantes e reformas administrativas", "subtopics": ["Reformas do Estado", "Sistemas federais", "Planejamento-orçamento"] }
+    ]},
+    { "id": "subject-cpnu-diversity", "name": "Diversidade, inclusão e tecnologia", "type": "subject", "block": "general", "sourcePage": 41, "topics": [
+      { "id": "cpnu-diversity", "name": "Diversidade e inclusão", "subtopics": ["Grupos vulnerabilizados", "Desigualdades e interseccionalidade"] },
+      { "id": "cpnu-work-tech", "name": "Trabalho e tecnologia", "subtopics": ["Novas relações de trabalho", "IA e automação no setor público", "Riscos tecnológicos"] }
+    ]},
+    { "id": "subject-cpnu-axis-1", "name": "Eixo 1 · Gestão governamental", "type": "subject", "block": "axis-1", "sourcePage": 41, "topics": [
+      { "id": "cpnu-strategy", "name": "Planejamento e gestão estratégica", "subtopics": ["Cenários e matrizes", "Objetivos e metas", "Mapas estratégicos", "Indicadores"] },
+      { "id": "cpnu-people", "name": "Gestão de pessoas e desempenho", "subtopics": ["Seleção e competências", "Desempenho e resultados", "Liderança e motivação", "Conflitos"] },
+      { "id": "cpnu-projects", "name": "Gestão de projetos", "subtopics": ["Escopo, tempo, custo e riscos", "Partes interessadas", "Métodos ágeis"] },
+      { "id": "cpnu-processes", "name": "Gestão de processos", "subtopics": ["Mapeamento", "Análise e melhoria", "Automação"] }
+    ]},
+    { "id": "subject-cpnu-axis-2", "name": "Eixo 2 · Governança e inovação", "type": "subject", "block": "axis-2", "sourcePage": 42, "topics": [
+      { "id": "cpnu-risks", "name": "Gestão de riscos e controles", "subtopics": ["Identificação e resposta", "Controles interno e externo"] },
+      { "id": "cpnu-innovation", "name": "Inovação e governo digital", "subtopics": ["Transformação digital", "Governo eletrônico", "IA no trabalho público"] },
+      { "id": "cpnu-participation", "name": "Participação e coordenação", "subtopics": ["Conselhos e conferências", "Controle social", "Parcerias com OSCs", "Coordenação federativa"] },
+      { "id": "cpnu-assets", "name": "Recursos materiais e patrimoniais", "subtopics": ["Material e patrimônio", "Cadeia de suprimentos", "Logística reversa"] }
+    ]},
+    { "id": "subject-cpnu-axis-3", "name": "Eixo 3 · Políticas públicas", "type": "subject", "block": "axis-3", "sourcePage": 42, "topics": [
+      { "id": "cpnu-policy-implementation", "name": "Implementação e arranjos institucionais", "subtopics": ["Burocracia e discricionariedade", "Arranjos de implementação", "Instrumentos e coordenação"] },
+      { "id": "cpnu-policy-evaluation", "name": "Monitoramento, avaliação e evidências", "subtopics": ["Sistemas de monitoramento", "Tipos de avaliação", "Custo-benefício e equidade", "Uso de evidências"] }
+    ]},
+    { "id": "subject-cpnu-axis-4", "name": "Eixo 4 · Finanças e compras públicas", "type": "subject", "block": "axis-4", "sourcePage": 42, "topics": [
+      { "id": "cpnu-budget", "name": "Orçamento público", "subtopics": ["Princípios e ciclo orçamentário", "PPA, LDO e LOA", "Créditos adicionais"] },
+      { "id": "cpnu-accounting", "name": "Contabilidade e patrimônio público", "subtopics": ["Ativo, passivo e patrimônio líquido", "Variações patrimoniais"] },
+      { "id": "cpnu-revenue-expense", "name": "Receita e despesa públicas", "subtopics": ["Classificações e estágios da receita", "Classificações e estágios da despesa", "Restos a pagar"] },
+      { "id": "adm-procurement", "name": "Licitações e contratos", "subtopics": ["Princípios", "Contratação pública"] }
+    ]},
+    { "id": "subject-cpnu-axis-5", "name": "Eixo 5 · Transparência e cidadão", "type": "subject", "block": "axis-5", "sourcePage": 43, "topics": [
+      { "id": "cpnu-lai-lgpd", "name": "LAI e proteção de dados", "subtopics": ["Transparência ativa e passiva", "Direitos do titular", "Agentes de tratamento"] },
+      { "id": "cpnu-communication", "name": "Comunicação pública", "subtopics": ["Comunicação de serviço", "Relatórios e notas", "Mídias digitais e IA"] },
+      { "id": "cpnu-citizen-service", "name": "Atendimento ao cidadão", "subtopics": ["Qualidade e acessibilidade", "Linguagem simples"] },
+      { "id": "cpnu-statistics", "name": "Estatística aplicada", "subtopics": ["Amostragem", "Inferência", "Média, mediana e moda"] }
+    ]}
+  ]
+}

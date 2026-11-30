@@ -6,6 +6,7 @@ import adaptiveDrills from "@/data/oab-penal/adaptive-drills.json";
 import { resolveAdaptiveTrainingItem } from "@/lib/corpus.mjs";
 import { ensureUser, getActiveTrackId } from "@/lib/user-context";
 import { getAuthenticatedUser, unauthorized } from "@/lib/auth";
+import { lockLearner, type StudyTransaction } from "@/lib/study-write";
 
 type SessionRow = typeof trainingSessions.$inferSelect;
 type SavedActivityState = { draftAnswer: string; confidence: number; phase: "answering" | "feedback"; feedback: unknown };
@@ -54,8 +55,7 @@ function serializeSession(row: SessionRow) {
   };
 }
 
-async function activeSession(trackId: string, userId: string) {
-  const db = getDb();
+async function activeSession(db: ReturnType<typeof getDb> | StudyTransaction, trackId: string, userId: string) {
   const [session] = await db.select().from(trainingSessions)
     .where(and(eq(trainingSessions.userId, userId), eq(trainingSessions.trackId, trackId), eq(trainingSessions.status, "active")))
     .orderBy(desc(trainingSessions.updatedAt)).limit(1);
@@ -67,8 +67,7 @@ function isCurrentAdaptiveSession(row: SessionRow) {
   return ids.length > 0 && ids.every((id) => resolveAdaptiveTrainingItem(id, confusionPairs, adaptiveDrills));
 }
 
-async function retireLegacySession(row: SessionRow, userId: string) {
-  const db = getDb();
+async function retireLegacySession(db: ReturnType<typeof getDb> | StudyTransaction, row: SessionRow, userId: string) {
   await db.update(trainingSessions).set({ status: "superseded", updatedAt: new Date() })
     .where(and(eq(trainingSessions.id, row.id), eq(trainingSessions.userId, userId)));
 }
@@ -87,9 +86,9 @@ export async function GET() {
   try {
     const db = getDb();
     const trackId = await getActiveTrackId(db, USER_ID);
-    const session = await activeSession(trackId, USER_ID);
+    const session = await activeSession(db, trackId, USER_ID);
     if (session && !isCurrentAdaptiveSession(session)) {
-      await retireLegacySession(session, USER_ID);
+      await retireLegacySession(db, session, USER_ID);
       return Response.json({ session: null, replacedLegacySession: true }, { headers: { "cache-control": "no-store, max-age=0" } });
     }
     return Response.json({ session: session ? serializeSession(session) : null }, { headers: { "cache-control": "no-store, max-age=0" } });
@@ -120,75 +119,79 @@ export async function POST(request: Request) {
     const now = new Date();
 
     await ensureUser(db, user, now);
-    const trackId = await getActiveTrackId(db, USER_ID);
+    return await db.transaction(async (tx) => {
+      const { activeTrackId: trackId } = await lockLearner(tx, USER_ID);
+      if (trackId !== "oab-second-phase-penal") return Response.json({ error: "Selecione a OAB 2ª fase Penal" }, { status: 409 });
 
-    if (payload.action === "start") {
-      const current = await activeSession(trackId, USER_ID);
-      if (current && isCurrentAdaptiveSession(current)) return Response.json({ session: serializeSession(current), resumed: true });
-      if (current) await retireLegacySession(current, USER_ID);
+      if (payload.action === "start") {
+        const current = await activeSession(tx, trackId, USER_ID);
+        if (current && isCurrentAdaptiveSession(current)) return Response.json({ session: serializeSession(current), resumed: true });
+        if (current) await retireLegacySession(tx, current, USER_ID);
 
-      const activityIds = [...new Set(payload.activityIds ?? [])]
-        .filter((id) => typeof id === "string" && resolveAdaptiveTrainingItem(id, confusionPairs, adaptiveDrills));
-      if (!activityIds.length) return Response.json({ error: "A sessão precisa ter ao menos uma atividade válida." }, { status: 400 });
+        const activityIds = [...new Set(payload.activityIds ?? [])]
+          .filter((id) => typeof id === "string" && resolveAdaptiveTrainingItem(id, confusionPairs, adaptiveDrills));
+        if (!activityIds.length) return Response.json({ error: "A sessão precisa ter ao menos uma atividade válida." }, { status: 400 });
 
-      const session: typeof trainingSessions.$inferInsert = {
-        id: crypto.randomUUID(),
-        userId: USER_ID,
-        trackId,
-        planDate: payload.planDate ?? now.toISOString().slice(0, 10),
-        requestedMinutes: Math.max(10, Math.min(60, Number(payload.requestedMinutes) || 30)),
-        activityIdsJson: JSON.stringify(activityIds),
-        currentIndex: 0,
-        draftAnswer: "",
-        confidence: 3,
-        phase: "answering",
-        feedbackJson: null,
-        activityStatesJson: "{}",
-        status: "active",
-        createdAt: now,
-        updatedAt: now,
-      };
-      await db.insert(trainingSessions).values(session);
-      const [created] = await db.select().from(trainingSessions).where(and(eq(trainingSessions.id, session.id), eq(trainingSessions.userId, USER_ID))).limit(1);
-      return Response.json({ session: serializeSession(created), resumed: false }, { status: 201 });
-    }
+        const session: typeof trainingSessions.$inferInsert = {
+          id: crypto.randomUUID(),
+          userId: USER_ID,
+          trackId,
+          planDate: payload.planDate ?? now.toISOString().slice(0, 10),
+          requestedMinutes: Math.max(10, Math.min(60, Number(payload.requestedMinutes) || 30)),
+          activityIdsJson: JSON.stringify(activityIds),
+          currentIndex: 0,
+          draftAnswer: "",
+          confidence: 3,
+          phase: "answering",
+          feedbackJson: null,
+          activityStatesJson: "{}",
+          status: "active",
+          createdAt: now,
+          updatedAt: now,
+        };
+        const [created] = await tx.insert(trainingSessions).values(session).returning();
+        return Response.json({ session: serializeSession(created), resumed: false }, { status: 201 });
+      }
 
-    if (!payload.sessionId) return Response.json({ error: "Sessão não informada." }, { status: 400 });
-    const [session] = await db.select().from(trainingSessions)
-      .where(and(eq(trainingSessions.id, payload.sessionId), eq(trainingSessions.userId, USER_ID), eq(trainingSessions.trackId, trackId), eq(trainingSessions.status, "active"))).limit(1);
-    if (!session) return Response.json({ error: "Sessão ativa não encontrada." }, { status: 404 });
+      if (!payload.sessionId) return Response.json({ error: "Sessão não informada." }, { status: 400 });
+      const [session] = await tx.select().from(trainingSessions)
+        .where(and(eq(trainingSessions.id, payload.sessionId), eq(trainingSessions.userId, USER_ID), eq(trainingSessions.trackId, trackId), eq(trainingSessions.status, "active"))).limit(1);
+      if (!session) return Response.json({ error: "Sessão ativa não encontrada." }, { status: 404 });
 
-    if (payload.action === "complete") {
-      await db.update(trainingSessions).set({ status: "completed", completedAt: now, updatedAt: now })
-        .where(and(eq(trainingSessions.id, session.id), eq(trainingSessions.userId, USER_ID), eq(trainingSessions.trackId, trackId)));
-      return Response.json({ completed: true });
-    }
+      if (payload.action === "complete") {
+        await tx.update(trainingSessions).set({ status: "completed", completedAt: now, updatedAt: now })
+          .where(and(eq(trainingSessions.id, session.id), eq(trainingSessions.userId, USER_ID), eq(trainingSessions.trackId, trackId)));
+        return Response.json({ completed: true });
+      }
 
-    if (payload.action === "progress") {
-      const activityIds = parseActivityIds(session.activityIdsJson);
-      const activityCount = activityIds.length;
-      const currentIndex = Math.min(Math.max(0, Number(payload.currentIndex) || 0), Math.max(0, activityCount - 1));
-      const confidence = Math.max(1, Math.min(5, Number(payload.confidence) || 3));
-      const phase = payload.phase === "feedback" ? "feedback" : "answering";
-      const activityStates = parseActivityStates(session.activityStatesJson);
-      activityStates[activityIds[currentIndex]] = { draftAnswer: String(payload.draftAnswer ?? ""), confidence, phase, feedback: phase === "feedback" ? payload.feedback ?? null : null };
-      const requestedIndex = payload.navigateToIndex === undefined ? currentIndex : Number(payload.navigateToIndex);
-      const targetIndex = Math.min(Math.max(0, requestedIndex || 0), Math.max(0, activityCount - 1));
-      const targetState = activityStates[activityIds[targetIndex]] ?? { draftAnswer: "", confidence: 3, phase: "answering" as const, feedback: null };
-      await db.update(trainingSessions).set({
-        currentIndex: targetIndex,
-        draftAnswer: targetState.draftAnswer,
-        confidence: targetState.confidence,
-        phase: targetState.phase,
-        feedbackJson: targetState.phase === "feedback" && targetState.feedback ? JSON.stringify(targetState.feedback) : null,
-        activityStatesJson: JSON.stringify(activityStates),
-        updatedAt: now,
-      }).where(and(eq(trainingSessions.id, session.id), eq(trainingSessions.userId, USER_ID), eq(trainingSessions.trackId, trackId)));
-      const [updated] = await db.select().from(trainingSessions).where(and(eq(trainingSessions.id, session.id), eq(trainingSessions.userId, USER_ID))).limit(1);
-      return Response.json({ session: serializeSession(updated) });
-    }
+      if (payload.action === "progress") {
+        const activityIds = parseActivityIds(session.activityIdsJson);
+        const activityCount = activityIds.length;
+        const currentIndex = Math.min(Math.max(0, Math.trunc(Number(payload.currentIndex) || 0)), Math.max(0, activityCount - 1));
+        if (currentIndex !== session.currentIndex) return Response.json({ session: serializeSession(session) });
+        const confidence = Math.max(1, Math.min(5, Math.trunc(Number(payload.confidence) || 3)));
+        const phase = payload.phase === "feedback" ? "feedback" : "answering";
+        const activityStates = parseActivityStates(session.activityStatesJson);
+        const previous = activityStates[activityIds[currentIndex]];
+        const persisted = (previous?.feedback as { persisted?: boolean } | null)?.persisted;
+        if (!persisted) activityStates[activityIds[currentIndex]] = { draftAnswer: String(payload.draftAnswer ?? ""), confidence, phase, feedback: phase === "feedback" ? payload.feedback ?? null : null };
+        const requestedIndex = payload.navigateToIndex === undefined ? currentIndex : Number(payload.navigateToIndex);
+        const targetIndex = Math.min(Math.max(0, Math.trunc(requestedIndex || 0)), Math.max(0, activityCount - 1));
+        const targetState = activityStates[activityIds[targetIndex]] ?? { draftAnswer: "", confidence: 3, phase: "answering" as const, feedback: null };
+        const [updated] = await tx.update(trainingSessions).set({
+          currentIndex: targetIndex,
+          draftAnswer: targetState.draftAnswer,
+          confidence: targetState.confidence,
+          phase: targetState.phase,
+          feedbackJson: targetState.phase === "feedback" && targetState.feedback ? JSON.stringify(targetState.feedback) : null,
+          activityStatesJson: JSON.stringify(activityStates),
+          updatedAt: now,
+        }).where(and(eq(trainingSessions.id, session.id), eq(trainingSessions.userId, USER_ID), eq(trainingSessions.trackId, trackId))).returning();
+        return Response.json({ session: serializeSession(updated) });
+      }
 
-    return Response.json({ error: "Ação de sessão inválida." }, { status: 400 });
+      return Response.json({ error: "Ação de sessão inválida." }, { status: 400 });
+    });
   } catch (error) {
     return Response.json({ error: errorMessage(error) }, { status: 500 });
   }

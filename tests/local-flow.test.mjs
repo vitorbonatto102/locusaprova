@@ -1,0 +1,136 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import { createServerClient } from "@supabase/ssr";
+import postgres from "postgres";
+import { OAB_47_TYPE_1_KEY } from "../lib/oab-first-simulation.mjs";
+
+test("fluxo HTTP em banco descartável: cadastro, diagnóstico, revisão, simulado, Penal e PF", {
+  skip: process.env.LOCUS_QA_LOCAL !== "1" && "Inicie scripts/qa-local.mjs e defina LOCUS_QA_LOCAL=1",
+  timeout: 180_000,
+}, async (t) => {
+  const cookies = new Map();
+  const auth = createServerClient("http://127.0.0.1:15440", "local-qa-key", {
+    cookies: { getAll: () => [...cookies].map(([name, value]) => ({ name, value })), setAll: (updates) => updates.forEach(({ name, value }) => cookies.set(name, value)) },
+  });
+  const app = "http://127.0.0.1:5181";
+  const sql = postgres("postgres://qa:qa@127.0.0.1:15439/postgres", { prepare: false, max: 1 });
+  t.after(() => sql.end());
+  async function request(path, body, method = body === undefined ? "GET" : "POST") {
+    const response = await fetch(app + path, {
+      method,
+      redirect: "manual",
+      headers: { cookie: [...cookies].map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join("; "), "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: response.status, body: response.headers.get("content-type")?.includes("json") ? await response.json() : await response.text() };
+  }
+  async function ok(path, body, method) {
+    const result = await request(path, body, method);
+    assert.ok(result.status >= 200 && result.status < 300, `${path}: ${result.status} ${JSON.stringify(result.body).slice(0, 600)}`);
+    return result.body;
+  }
+  assert.equal((await request("/estudar")).status, 307);
+  assert.equal((await request("/api/profile")).status, 401);
+  const credentials = { email: `qa-${randomUUID()}@example.test`, password: "qa-disposable-123" };
+  const signup = await auth.auth.signUp(credentials);
+  assert.ifError(signup.error);
+  const userId = signup.data.user.id;
+  assert.equal((await request("/estudar")).status, 200);
+  await ok("/api/profile", { trackId: "oab-first-phase", examDate: "2027-01-10", dailyMinutes: 15 });
+
+  const sessions = await Promise.all(Array.from({ length: 3 }, () => ok("/api/police/session", { mode: "diagnostic" })));
+  assert.equal(new Set(sessions.map((value) => value.session.id)).size, 1);
+  const session = sessions[0].session;
+  assert.equal(session.total, 20);
+  assert.equal(session.question.correctAnswer, undefined);
+  const [question] = await sql`select correct_answer_json from locus.question_bank where id=${session.question.id}`;
+  const right = JSON.parse(question.correct_answer_json);
+  const answer = { sessionId: session.id, questionId: session.question.id, answer: right === "A" ? "B" : "A", confidence: 5 };
+  assert.equal((await request("/api/police/attempt", { ...answer, confidence: 4.5 })).status, 400);
+  const responses = await Promise.all(Array.from({ length: 3 }, () => ok("/api/police/attempt", answer)));
+  assert.equal(new Set(responses.map((value) => value.attempt.id)).size, 1);
+  const { attempt, review } = responses[0];
+  assert.equal(attempt.category, "misconception");
+  assert.ok(Math.abs(Date.parse(review.nextReviewAt) - Date.now() - 6 * 3600000) < 60_000);
+  const errors = await ok("/api/police/errors");
+  assert.equal(errors.errors.length, 1);
+  assert.equal(errors.errors[0].confidence, 5);
+  const [progress] = await sql`select evidence_count from locus.knowledge_mastery where user_id=${userId} and knowledge_node_id=${session.question.topicIds[0]}`;
+  assert.equal(progress.evidence_count, 1);
+  const [counts] = await sql`select count(*)::integer as total from locus.objective_attempts where user_id=${userId}`;
+  assert.equal(counts.total, 1);
+  const resumed = await ok("/api/police/session?mode=diagnostic");
+  assert.equal(resumed.session.currentIndex, 1);
+  assert.equal((await ok("/api/police/session", { sessionId: session.id, index: 0 }, "PATCH")).session.readOnly, true);
+  assert.equal((await ok("/api/police/session?mode=diagnostic")).session.currentIndex, 1);
+  let next = resumed.session.question;
+  for (let index = 1; index < session.total; index += 1) {
+    const [item] = await sql`select correct_answer_json from locus.question_bank where id=${next.id}`;
+    const result = await ok("/api/police/attempt", { sessionId: session.id, questionId: next.id, answer: JSON.parse(item.correct_answer_json), confidence: 4 });
+    next = result.session.nextQuestion;
+  }
+  assert.equal((await ok("/api/police/overview")).diagnostic.status, "completed");
+  const topicId = session.question.topicIds[0];
+  await sql`update locus.knowledge_reviews set scheduled_for=now()-interval '1 day' where user_id=${userId} and knowledge_node_id=${topicId} and completed_at is null`;
+  const overview = await ok("/api/police/overview");
+  assert.equal(overview.stats.dueReviews, 1);
+  assert.ok(overview.reviewCards.some((row) => row.topicId === topicId && row.dueCount === 1));
+  assert.ok(overview.plan.some((row) => row.reasons.includes("Revisão vencida")));
+  const micro = await ok("/api/police/session", { mode: "review", topicId });
+  assert.ok(micro.session.total >= 3 && micro.session.total <= 6);
+  assert.equal(micro.session.question.id, session.question.id);
+  await ok("/api/police/attempt", { ...answer, sessionId: micro.session.id, answer: right });
+  assert.equal((await ok("/api/police/errors")).errors.length, 0);
+  assert.equal((await ok("/api/police/overview")).stats.dueReviews, 0);
+  const [pending] = await sql`select count(*)::integer as total from locus.knowledge_reviews where user_id=${userId} and knowledge_node_id=${topicId} and completed_at is null`;
+  assert.equal(pending.total, 1);
+
+  const runId = randomUUID();
+  const simulation = { runId, answers: OAB_47_TYPE_1_KEY.map((letter) => letter === "*" ? null : letter), durationSeconds: 18000 };
+  const results = await Promise.all([ok("/api/oab-first/simulations", simulation), ok("/api/oab-first/simulations", simulation)]);
+  assert.equal(results[0].score, 80);
+  assert.equal(results[0].id, results[1].id);
+  assert.ifError((await auth.auth.signOut()).error);
+  assert.equal((await request("/api/oab-first/simulations")).status, 401);
+  assert.ifError((await auth.auth.signInWithPassword(credentials)).error);
+  assert.equal((await ok("/api/oab-first/simulations")).simulations.length, 1);
+  assert.equal((await ok("/api/police/overview")).diagnostic.status, "completed");
+
+  await ok("/api/profile", { trackId: "oab-second-phase-penal" });
+  const penal = await ok("/api/attempts", { exerciseId: "piece-46-response", answer: "Resposta à acusação, arts. 396 e 396-A do CPP.", confidence: 4 });
+  assert.ok(penal.evaluation.score > 0);
+  const activity = "adaptive-piece-resposta-acusacao";
+  const dailyRequest = { action: "start", activityIds: [activity, "adaptive-piece-apelacao"] };
+  const [daily, dailyReplay] = await Promise.all([ok("/api/training-session", dailyRequest), ok("/api/training-session", dailyRequest)]);
+  assert.equal(daily.session.id, dailyReplay.session.id);
+  const drill = { sessionId: daily.session.id, exerciseId: activity, answer: "Resposta à acusação, arts. 396 e 396-A do CPP.", confidence: 4 };
+  const repeated = await Promise.all([ok("/api/attempts", drill), ok("/api/attempts", drill)]);
+  assert.deepEqual(repeated[0], repeated[1]);
+  const [penalCount] = await sql`select count(*)::integer as total from locus.attempts where user_id=${userId} and exercise_id=${activity}`;
+  assert.equal(penalCount.total, 1);
+  const draft = { action: "progress", sessionId: daily.session.id, currentIndex: 0, draftAnswer: drill.answer, confidence: 4 };
+  assert.equal((await ok("/api/training-session", { ...draft, navigateToIndex: 1 })).session.currentIndex, 1);
+  await ok("/api/training-session", draft);
+  assert.equal((await ok("/api/training-session")).session.currentIndex, 1);
+  assert.ok((await ok("/api/progress")).mastery.length > 0);
+  const paperSim = { runId: randomUUID(), examNumber: 46, answers: {}, selfAssessment: {} };
+  const paper = await Promise.all([ok("/api/simulations", paperSim), ok("/api/simulations", paperSim)]);
+  assert.equal(paper[0].id, paper[1].id);
+  assert.equal((await ok("/api/simulations")).simulations.length, 1);
+
+  await ok("/api/profile", { trackId: "public-exams-police-pf-agent-2025" });
+  const pf = (await ok("/api/police/session", { mode: "diagnostic" })).session;
+  const pfResult = await ok("/api/police/attempt", { sessionId: pf.id, questionId: pf.question.id, answer: true, confidence: 3 });
+  assert.equal(Math.abs(pfResult.attempt.rawScore), 1);
+  assert.equal((await ok("/api/police/session?mode=diagnostic")).session.currentIndex, 1);
+  await ok("/api/profile", { trackId: "oab-first-phase" });
+  assert.equal((await ok("/api/police/overview")).stats.attempts, 21);
+  assert.ifError((await auth.auth.signOut()).error);
+  const second = await auth.auth.signUp({ ...credentials, email: `qa-${randomUUID()}@example.test` });
+  assert.ifError(second.error);
+  await ok("/api/profile", { trackId: "oab-first-phase" });
+  assert.equal((await ok("/api/police/overview")).stats.attempts, 0);
+  assert.equal((await ok("/api/oab-first/simulations")).simulations.length, 0);
+  assert.equal((await request("/api/police/attempt", answer)).status, 404);
+});

@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import exams from "@/data/fgv-penal-exams.json";
 import exercises from "@/data/exercises.json";
 import thesisUnits from "@/data/thesis-units.json";
+import taxonomy from "@/data/taxonomy.json";
 import { evaluateRubric } from "@/lib/learning.mjs";
 import { activeTrack, getStudyTrack, type StudyTrack } from "@/lib/study-track";
 import { DailyDashboard, AdaptiveTraining } from "@/components/locus/daily-training";
@@ -18,6 +19,8 @@ import { RealSimulator } from "@/components/locus/real-simulator";
 import { AdaptiveErrorNotebook, SkillMasteryMap } from "@/components/locus/learning-records";
 import { StudyOnboarding, type StudyProfile } from "@/components/locus/onboarding";
 import { PoliceComparison, PoliceDashboard, PoliceErrorNotebook, PoliceExamOverview, PoliceKnowledgeMap, PolicePerformance, PoliceReviews, PoliceSession } from "@/components/locus/police-study";
+import { CpnuStudy, type CpnuView } from "@/components/locus/cpnu-study";
+import { OabFirstStudy, type OabFirstView } from "@/components/locus/oab-first-study";
 import { createClient } from "@/lib/supabase/client";
 
 type View = "today" | "diagnostic" | "train" | "reviews" | "compare" | "mastery" | "radar" | "exam" | "errors" | "performance" | "library" | "simulator";
@@ -40,18 +43,49 @@ const policeNav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "compare", label: "PF × PRF", icon: BarChart3 },
   { id: "errors", label: "Caderno de erros", icon: NotebookPen }, { id: "performance", label: "Desempenho", icon: Gauge },
 ];
+const cpnuNav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
+  { id: "today", label: "Estudo de hoje", icon: LayoutDashboard }, { id: "train", label: "Questões", icon: Crosshair },
+  { id: "reviews", label: "Revisões de hoje", icon: TimerReset }, { id: "mastery", label: "Mapa do Bloco", icon: Target },
+  { id: "errors", label: "Erros", icon: NotebookPen }, { id: "exam", label: "A prova", icon: FileCheck2 },
+  { id: "performance", label: "Domínio", icon: Gauge },
+];
+const oabFirstNav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
+  { id: "today", label: "Estudo de hoje", icon: LayoutDashboard }, { id: "train", label: "Questões", icon: Crosshair },
+  { id: "reviews", label: "Cards de revisão", icon: TimerReset }, { id: "mastery", label: "Disciplinas", icon: Target },
+  { id: "errors", label: "Caderno de erros", icon: NotebookPen }, { id: "performance", label: "Desempenho", icon: Gauge },
+  { id: "exam", label: "A prova", icon: FileCheck2 }, { id: "simulator", label: "Simulado · 80", icon: ListChecks },
+];
 const kindLabels: Record<string, string> = { piece_identification: "Identificação de peça", thesis_hunt: "Caça à tese", complete_foundation: "Fundamentação", fact_to_thesis: "Fato → tese", piece_structure: "Estrutura de peça", thesis_writing: "Redação de tese", discursive: "Questão discursiva" };
 const pieceFrequency = Object.entries(exams.reduce<Record<string, number>>((acc, exam) => { const key = exam.piece_type.includes("Apelação no") ? "Apelação" : exam.piece_type.replace("Alegações finais por ", ""); acc[key] = (acc[key] ?? 0) + 1; return acc; }, {})).sort((a, b) => b[1] - a[1]);
-const masteryRows = [["Identificação de peça", 82, "forte"], ["Pressupostos recursais", 74, "revisão"], ["Direito material", 67, "revisão"], ["Dosimetria", 58, "atenção"], ["Nulidades e prova", 51, "atenção"], ["Pedidos e consequências", 46, "crítico"]] as const;
 
-function useWebMCP(setView: (view: View) => void) {
+
+function useWebMCP(setView: (view: View) => void, objective: boolean) {
   useEffect(() => {
     const context = (navigator as Navigator & { modelContext?: { registerTool?: (tool: unknown) => void; unregisterTool?: (name: string) => void } }).modelContext;
     if (!context?.registerTool) return;
     context.registerTool({ name: "start_daily_training", description: "Abre a sessão adaptativa de treino jurídico do dia.", inputSchema: { type: "object", properties: {} }, execute: async () => { setView("train"); return { content: [{ type: "text", text: "Sessão diária aberta." }] }; } });
-    context.registerTool({ name: "get_mastery_summary", description: "Resume o domínio atual por competência da 2ª fase da OAB Penal.", annotations: { readOnlyHint: true }, inputSchema: { type: "object", properties: {} }, execute: async () => ({ content: [{ type: "text", text: masteryRows.map(([name, value]) => `${name}: ${value}%`).join("; ") }] }) });
+    context.registerTool({
+      name: "get_mastery_summary",
+      description: "Consulta o domínio observado na trilha ativa.",
+      annotations: { readOnlyHint: true },
+      inputSchema: { type: "object", properties: {} },
+      execute: async () => {
+        let text = "Ainda não há domínio observado.";
+        try {
+          const response = await fetch(objective ? "/api/police/overview" : "/api/progress", { cache: "no-store" });
+          if (!response.ok) throw new Error();
+          const data = await response.json();
+          const rows: { name: string; mastery: number | null }[] = objective
+            ? data.knowledge.subjects
+            : (data as ProgressData).mastery.map((row) => ({ name: taxonomy.skills.find((skill) => skill.id === row.skillId)?.label ?? row.skillId, mastery: row.mastery }));
+          const measured = rows.filter((row) => row.mastery !== null);
+          if (measured.length) text = measured.map(({ name, mastery }) => `${name}: ${Math.round((mastery ?? 0) * 100)}%`).join(" · ");
+        } catch { text = "Não foi possível consultar o domínio agora."; }
+        return { content: [{ type: "text", text }] };
+      },
+    });
     return () => { context.unregisterTool?.("start_daily_training"); context.unregisterTool?.("get_mastery_summary"); };
-  }, [setView]);
+  }, [setView, objective]);
 }
 
 function useProgress() {
@@ -84,24 +118,26 @@ export default function LocusApp({ accountName }: { accountName: string }) {
     }).catch(() => {});
     return () => { mounted = false; };
   }, []);
-  useWebMCP(setView);
   const currentTrack = getStudyTrack(profile?.activeTrackId) ?? activeTrack;
   const isPolice = currentTrack.examFamilyId === "public-exams" && currentTrack.stageId === "police" && currentTrack.contentStatus === "complete";
+  const isCpnu = currentTrack.id === "public-exams-cpnu-bloco-5";
+  const isOabFirst = currentTrack.id === "oab-first-phase";
+  useWebMCP(setView, isPolice || isCpnu || isOabFirst);
   const startReview = (topicId: string) => { setPoliceReviewTopic(topicId); setView("simulator"); };
   const signOut = async () => { await createClient().auth.signOut(); router.replace("/login"); router.refresh(); };
-  return <main className="min-h-screen bg-[var(--canvas)] text-[var(--ink)]"><Sidebar view={view} setView={setView} track={currentTrack} openOnboarding={() => setOnboarding(true)} /><section className="lg:pl-[248px]"><Header track={currentTrack} accountName={profile?.name || accountName} openOnboarding={() => setOnboarding(true)} onSignOut={signOut} /><MobileNav view={view} setView={setView} police={isPolice} /><div className="mx-auto max-w-[1420px] px-4 py-6 sm:px-8 lg:px-10 lg:py-9">{isPolice ? <>{view === "today" && <PoliceDashboard setView={setView} minutes={profile?.dailyMinutes ?? 30} startReview={startReview} />}{view === "diagnostic" && <PoliceSession mode="diagnostic" setView={setView} minutes={profile?.dailyMinutes ?? 30} />}{view === "train" && <PoliceSession mode="daily" setView={setView} minutes={profile?.dailyMinutes ?? 30} />}{view === "reviews" && <PoliceReviews setView={setView} startReview={startReview} />}{view === "compare" && <PoliceComparison />}{view === "mastery" && <PoliceKnowledgeMap />}{view === "exam" && <PoliceExamOverview />}{view === "errors" && <PoliceErrorNotebook setView={setView} />}{view === "performance" && <PolicePerformance />}{view === "simulator" && <PoliceSession mode="review" topicId={policeReviewTopic} setView={setView} minutes={10} />}</> : <>{view === "today" && <DailyDashboard setView={setView} minutes={profile?.dailyMinutes ?? 30} />}{view === "train" && <AdaptiveTraining setView={setView} />}{view === "mastery" && <SkillMasteryMap />}{view === "radar" && <Radar />}{view === "errors" && <AdaptiveErrorNotebook setView={setView} />}{view === "library" && <Library />}{view === "simulator" && <RealSimulator />}</>}</div></section>{onboarding && <StudyOnboarding initialProfile={profile} onClose={() => setOnboarding(false)} onComplete={(nextProfile, track) => { setProfile(nextProfile); setOnboarding(false); setPoliceReviewTopic(null); setView(track.examFamilyId === "public-exams" && track.stageId === "police" && track.contentStatus === "complete" ? "diagnostic" : "today"); }} />}</main>;
+  return <main className="min-h-screen bg-[var(--canvas)] text-[var(--ink)]"><Sidebar view={view} setView={setView} track={currentTrack} openOnboarding={() => setOnboarding(true)} /><section className="lg:pl-[248px]"><Header track={currentTrack} accountName={profile?.name || accountName} openOnboarding={() => setOnboarding(true)} onSignOut={signOut} /><MobileNav view={view} setView={setView} police={isPolice} cpnu={isCpnu} oabFirst={isOabFirst} /><div className="mx-auto max-w-[1420px] px-4 py-6 sm:px-8 lg:px-10 lg:py-9">{isOabFirst ? <OabFirstStudy view={view as OabFirstView} setView={setView} minutes={profile?.dailyMinutes ?? 30} /> : isCpnu ? <CpnuStudy view={view as CpnuView} setView={setView} minutes={profile?.dailyMinutes ?? 30} reviewTopic={policeReviewTopic} startReview={startReview} /> : isPolice ? <>{view === "today" && <PoliceDashboard setView={setView} minutes={profile?.dailyMinutes ?? 30} startReview={startReview} />}{view === "diagnostic" && <PoliceSession mode="diagnostic" setView={setView} minutes={profile?.dailyMinutes ?? 30} />}{view === "train" && <PoliceSession mode="daily" setView={setView} minutes={profile?.dailyMinutes ?? 30} />}{view === "reviews" && <PoliceReviews setView={setView} startReview={startReview} />}{view === "compare" && <PoliceComparison />}{view === "mastery" && <PoliceKnowledgeMap />}{view === "exam" && <PoliceExamOverview />}{view === "errors" && <PoliceErrorNotebook setView={setView} />}{view === "performance" && <PolicePerformance />}{view === "simulator" && <PoliceSession mode="review" topicId={policeReviewTopic} setView={setView} minutes={10} />}</> : <>{view === "today" && <DailyDashboard setView={setView} minutes={profile?.dailyMinutes ?? 30} />}{view === "train" && <AdaptiveTraining setView={setView} />}{view === "mastery" && <SkillMasteryMap />}{view === "radar" && <Radar />}{view === "errors" && <AdaptiveErrorNotebook setView={setView} />}{view === "library" && <Library />}{view === "simulator" && <RealSimulator />}</>}</div></section>{onboarding && <StudyOnboarding initialProfile={profile} onClose={() => setOnboarding(false)} onComplete={(nextProfile, track) => { setProfile(nextProfile); setOnboarding(false); setPoliceReviewTopic(null); setView(((track.examFamilyId === "public-exams" && ["police", "cpnu"].includes(track.stageId))) && track.contentStatus === "complete" ? "diagnostic" : "today"); }} />}</main>;
 }
 
 function Sidebar({ view, setView, track, openOnboarding }: { view: View; setView: (view: View) => void; track: StudyTrack; openOnboarding: () => void }) {
-  const isPolice = track.examFamilyId === "public-exams" && track.stageId === "police" && track.contentStatus === "complete"; const items = isPolice ? policeNav : nav;
-  return <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] border-r bg-white px-5 py-6 lg:flex lg:flex-col"><button onClick={() => setView("today")} className="flex items-center gap-3 px-2 text-left"><span className="grid size-9 place-items-center rounded-xl bg-[var(--navy)] text-white"><Target className="size-[18px]" /></span><span><span className="font-display block text-lg font-semibold tracking-[-0.03em]">Locus</span><span className="block text-xs font-medium text-[var(--muted-ink)]">Estudo adaptativo</span></span></button><button onClick={openOnboarding} className="mt-6 rounded-2xl border bg-[var(--mist)] p-4 text-left transition hover:border-[var(--blue)]"><span className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[.12em] text-[var(--muted-ink)]"><span>Objetivo ativo</span><span>Alterar</span></span><span className="mt-2 block text-sm font-bold">{track.examFamilyLabel} · {track.stageLabel}</span><span className="mt-1 block text-xs text-[var(--muted-ink)]">{track.specializationLabel}</span></button><nav className="mt-5 space-y-1 text-sm font-medium">{items.map((item) => <button key={item.id} onClick={() => setView(item.id)} className={`nav-item w-full ${view === item.id ? "nav-item-active" : ""}`}><item.icon />{item.label}</button>)}</nav><button onClick={() => setView(isPolice ? "train" : "simulator")} className="mt-4 flex items-center gap-3 rounded-xl bg-[var(--navy)] px-4 py-3 text-sm font-semibold text-white"><TimerReset className="size-4" />{isPolice ? "Treino de 20 questões" : "Treino longo no papel"}</button><div className="mt-auto rounded-2xl border bg-[var(--mist)] p-4"><div className="flex justify-between text-xs font-semibold uppercase tracking-[0.1em] text-[var(--muted-ink)]"><span>Meta semanal</span><span>3/5</span></div><Progress value={60} className="mt-3 h-1.5 bg-white" /><p className="mt-3 text-sm font-semibold">Mais 2 sessões</p><p className="mt-1 text-xs leading-5 text-[var(--muted-ink)]">Ritmo suficiente para concluir o plano.</p></div></aside>;
+  const isPolice = track.examFamilyId === "public-exams" && track.stageId === "police" && track.contentStatus === "complete"; const isCpnu = track.id === "public-exams-cpnu-bloco-5"; const isOabFirst = track.id === "oab-first-phase"; const items = isOabFirst ? oabFirstNav : isCpnu ? cpnuNav : isPolice ? policeNav : nav;
+  return <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] overflow-y-auto border-r bg-white px-5 py-6 lg:flex lg:flex-col"><button onClick={() => setView("today")} className="flex items-center gap-3 px-2 text-left"><span className="grid size-9 place-items-center rounded-xl bg-[var(--navy)] text-white"><Target className="size-[18px]" /></span><span><span className="font-display block text-lg font-semibold tracking-[-0.03em]">Locus</span><span className="block text-xs font-medium text-[var(--muted-ink)]">Estudo adaptativo</span></span></button><button onClick={openOnboarding} className="mt-6 rounded-2xl border bg-[var(--mist)] p-4 text-left transition hover:border-[var(--blue)]"><span className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[.12em] text-[var(--muted-ink)]"><span>Objetivo ativo</span><span>Alterar</span></span><span className="mt-2 block text-sm font-bold">{track.examFamilyLabel} · {track.stageLabel}</span><span className="mt-1 block text-xs text-[var(--muted-ink)]">{track.specializationLabel}</span></button><nav className="mt-5 space-y-1 text-sm font-medium">{items.map((item) => <button key={item.id} onClick={() => setView(item.id)} className={`nav-item w-full ${view === item.id ? "nav-item-active" : ""}`}><item.icon />{item.label}</button>)}</nav><button onClick={() => setView(isPolice || isCpnu || isOabFirst ? "train" : "simulator")} className="mt-4 flex items-center gap-3 rounded-xl bg-[var(--navy)] px-4 py-3 text-sm font-semibold text-white"><TimerReset className="size-4" />{isOabFirst ? "Questões da 1ª fase" : isCpnu ? "Questões recomendadas" : isPolice ? "Treino de 20 questões" : "Treino longo no papel"}</button></aside>;
 }
 
 function Header({ track, accountName, openOnboarding, onSignOut }: { track: StudyTrack; accountName: string; openOnboarding: () => void; onSignOut: () => void }) {
   const now = new Date(); const hour = now.getHours(); const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
-  return <header className="sticky top-0 z-10 flex h-[72px] items-center justify-between border-b bg-[rgba(245,247,248,.9)] px-4 backdrop-blur-xl sm:px-8 lg:px-10"><div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--muted-ink)]">{now.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}</p><p className="mt-0.5 text-sm font-semibold">{greeting}, {accountName}</p></div><div className="flex items-center gap-2 sm:gap-3"><Badge variant="outline" className="hidden bg-white lg:flex">{track.shortLabel}</Badge><Button onClick={openOnboarding} variant="outline" className="hidden rounded-xl bg-white sm:flex">Objetivo e rotina</Button><button type="button" onClick={onSignOut} className="flex items-center gap-1 rounded-xl border bg-white px-3 py-2 text-xs font-semibold" aria-label="Sair da conta"><LogOut className="size-4" /><span className="hidden sm:inline">Sair</span></button><div className="grid size-9 place-items-center rounded-full bg-[var(--navy)] text-sm font-bold text-white">{accountName.slice(0, 2).toUpperCase()}</div></div></header>;
+  return <header className="sticky top-0 z-10 flex h-[72px] items-center justify-between border-b bg-[rgba(245,247,248,.9)] px-4 backdrop-blur-xl sm:px-8 lg:px-10"><div className="min-w-0"><p className="truncate text-xs font-semibold uppercase tracking-[0.12em] text-[var(--muted-ink)]">{now.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}</p><p className="mt-0.5 truncate text-sm font-semibold">{greeting}, {accountName}</p></div><div className="ml-2 flex shrink-0 items-center gap-2 sm:gap-3"><Badge variant="outline" className="hidden bg-white lg:flex">{track.shortLabel}</Badge><Button onClick={openOnboarding} variant="outline" className="rounded-xl bg-white px-2 sm:px-4">Objetivo e rotina</Button><button type="button" onClick={onSignOut} className="flex items-center gap-1 rounded-xl border bg-white px-3 py-2 text-xs font-semibold" aria-label="Sair da conta"><LogOut className="size-4" /><span className="hidden sm:inline">Sair</span></button><div className="grid size-9 place-items-center rounded-full bg-[var(--navy)] text-sm font-bold text-white">{accountName.slice(0, 2).toUpperCase()}</div></div></header>;
 }
-function MobileNav({ view, setView, police }: { view: View; setView: (view: View) => void; police: boolean }) { const items = police ? policeNav : [...nav, { id: "simulator" as const, label: "Treino longo", icon: TimerReset }]; return <div className="flex gap-2 overflow-x-auto border-b bg-white px-4 py-3 lg:hidden">{items.map((item) => <button key={item.id} onClick={() => setView(item.id)} className={`whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold ${view === item.id ? "bg-[var(--navy)] text-white" : "bg-[var(--mist)]"}`}>{item.label}</button>)}</div>; }
+function MobileNav({ view, setView, police, cpnu, oabFirst }: { view: View; setView: (view: View) => void; police: boolean; cpnu: boolean; oabFirst: boolean }) { const items = oabFirst ? oabFirstNav : cpnu ? cpnuNav : police ? policeNav : [...nav, { id: "simulator" as const, label: "Treino longo", icon: TimerReset }]; return <div className="flex gap-2 overflow-x-auto border-b bg-white px-4 py-3 lg:hidden">{items.map((item) => <button key={item.id} onClick={() => setView(item.id)} className={`whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold ${view === item.id ? "bg-[var(--navy)] text-white" : "bg-[var(--mist)]"}`}>{item.label}</button>)}</div>; }
 function PageTitle({ eyebrow, title, copy, action }: { eyebrow: string; title: string; copy: string; action?: React.ReactNode }) { return <div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div><p className="eyebrow">{eyebrow}</p><h1 className="font-display mt-2 text-[clamp(2rem,4vw,3.2rem)] font-semibold leading-[1.02] tracking-[-0.055em]">{title}</h1><p className="mt-3 max-w-2xl text-base leading-7 text-[var(--muted-ink)]">{copy}</p></div>{action}</div>; }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars

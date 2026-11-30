@@ -49,6 +49,22 @@ test("revisão vencida ganha prioridade no plano", () => {
   assert.ok(plan.slice(0, 5).some((entry) => entry.question.topicIds.includes(dueNode)));
 });
 
+test("plano explica confiança, desempenho recente e proximidade sem premiar prova passada", () => {
+  const now = new Date("2026-12-30T12:00:00Z");
+  const [first, second] = questions;
+  const settings = {
+    questions: [first, second], now,
+    attempts: [{ questionId: first.id, createdAt: now, isCorrect: false, confidence: 5 },
+      { questionId: second.id, createdAt: now, isCorrect: true, confidence: 1 }],
+  };
+  const upcoming = buildAdaptivePlan({ ...settings, examDate: "2027-01-10" });
+  const past = buildAdaptivePlan({ ...settings, examDate: "2026-12-29" });
+  assert.ok(upcoming.find(({ question }) => question.id === first.id).reasons.includes("Erros recentes"));
+  assert.ok(upcoming.find(({ question }) => question.id === second.id).reasons.includes("Acertos com baixa confiança"));
+  assert.ok(upcoming.every(({ reasons }) => reasons.includes("Prova em 11 dias")));
+  assert.ok(past.every(({ reasons }) => reasons.every((reason) => !reason.startsWith("Prova"))));
+});
+
 test("mapa não inventa percentual para tópico sem evidência", () => {
   const [subject] = aggregateKnowledgeTree(notice.knowledgeTree, []);
   assert.equal(subject.mastery, null);
@@ -57,7 +73,7 @@ test("mapa não inventa percentual para tópico sem evidência", () => {
 
 test("árvore e sobreposição de editais preservam conhecimento comum", () => {
   assert.deepEqual(countKnowledgeTree(notice.knowledgeTree), { subjects: 5, topics: 35, subtopics: 83 });
-  const overlap = overlapExamTargets(targets.targets[0], targets.targets.find((target) => target.id === "pc-rs-inspector-2025"));
+  const overlap = overlapExamTargets(targets.targets.find((target) => target.id === "pf-agent-2025"), targets.targets.find((target) => target.id === "pc-rs-inspector-2025"));
   assert.ok(overlap.shared.length >= 10);
   assert.ok(overlap.overlapRatio > 0.6);
 });

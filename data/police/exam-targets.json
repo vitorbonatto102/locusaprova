@@ -3,19 +3,35 @@
   "career": { "id": "police", "name": "Carreira policial" },
   "boards": [
     { "id": "cebraspe", "name": "Cebraspe", "scoringStrategies": ["cebraspe_true_false"] },
+    { "id": "fgv", "name": "FGV", "scoringStrategies": ["standard_multiple_choice"] },
     { "id": "fundatec", "name": "Fundatec", "scoringStrategies": ["standard_multiple_choice"] }
   ],
   "institutions": [
     { "id": "pf", "name": "Polícia Federal", "scope": "federal" },
     { "id": "prf", "name": "Polícia Rodoviária Federal", "scope": "federal" },
-    { "id": "pc-rs", "name": "Polícia Civil do Rio Grande do Sul", "scope": "state" }
+    { "id": "pc-rs", "name": "Polícia Civil do Rio Grande do Sul", "scope": "state" },
+    { "id": "cpnu2", "name": "CPNU 2 — Governo Federal", "scope": "federal" }
   ],
   "positions": [
     { "id": "pf-agent", "institutionId": "pf", "name": "Agente de Polícia Federal" },
     { "id": "prf-policial", "institutionId": "prf", "name": "Policial Rodoviário Federal" },
-    { "id": "pc-rs-inspector", "institutionId": "pc-rs", "name": "Inspetor de Polícia" }
+    { "id": "pc-rs-inspector", "institutionId": "pc-rs", "name": "Inspetor de Polícia" },
+    { "id": "cpnu2-bloco-5", "institutionId": "cpnu2", "name": "Bloco 5 — Administração (transversal)" }
   ],
   "targets": [
+    {
+      "id": "cpnu2-bloco-5-2025",
+      "trackId": "public-exams-cpnu-bloco-5",
+      "mode": "notice",
+      "careerId": "public-administration",
+      "institutionId": "cpnu2",
+      "positionId": "cpnu2-bloco-5",
+      "noticeId": "cpnu2-bloco-5-2025-anexo-v",
+      "boardId": "fgv",
+      "label": "CPNU 2 — Bloco 5 Administração · referência 2025",
+      "status": "reference",
+      "knowledgeNodeIds": ["const-fundamental-rights", "cpnu-democracy", "cpnu-policy-cycle", "ethics-values", "ethics-governance", "cpnu-access-information", "adm-principles", "adm-organization", "cpnu-federal-systems", "cpnu-diversity", "cpnu-work-tech", "cpnu-strategy", "cpnu-people", "cpnu-projects", "cpnu-processes", "cpnu-risks", "cpnu-innovation", "cpnu-participation", "cpnu-assets", "cpnu-policy-implementation", "cpnu-policy-evaluation", "cpnu-budget", "cpnu-accounting", "cpnu-revenue-expense", "adm-procurement", "cpnu-lai-lgpd", "cpnu-communication", "cpnu-citizen-service", "cpnu-statistics"]
+    },
     {
       "id": "pf-agent-2025",
       "trackId": "public-exams-police-pf-agent-2025",

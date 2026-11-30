@@ -102,8 +102,8 @@ export default function LandingPage() {
             <p>Diferentes provas.<br />O mesmo compromisso:<br /><strong>dar direção ao estudo.</strong></p>
           </div>
           <div className={styles.pathRows}>
-            <Link href="/login" id="concursos" className={styles.pathRow}><span className={styles.pathNumber}>01</span><strong>Concursos públicos</strong><span className={styles.pathArrow}>↗</span><span className={styles.pathSummary}>PF e PRF: trilhas policiais disponíveis</span></Link>
-            <Link href="/login" id="oab" className={styles.pathRow}><span className={styles.pathNumber}>02</span><strong>OAB</strong><span className={styles.pathArrow}>↗</span><span className={styles.pathSummary}>2ª fase Penal: prática, revisão e simulado</span></Link>
+            <Link href="/login" id="concursos" className={styles.pathRow}><span className={styles.pathNumber}>01</span><strong>Concursos públicos</strong><span className={styles.pathArrow}>↗</span><span className={styles.pathSummary}>PF, PRF e CPNU Bloco 5 disponíveis</span></Link>
+            <Link href="/login" id="oab" className={styles.pathRow}><span className={styles.pathNumber}>02</span><strong>OAB</strong><span className={styles.pathArrow}>↗</span><span className={styles.pathSummary}>1ª fase objetiva e 2ª fase Penal</span></Link>
             <div id="carreiras" className={`${styles.pathRow} ${styles.pathRowPlanned}`}><span className={styles.pathNumber}>03</span><strong>Outras carreiras</strong><span className={styles.pathArrow}>—</span><span className={styles.pathSummary}>Novos percursos em preparação</span></div>
           </div>
         </div>

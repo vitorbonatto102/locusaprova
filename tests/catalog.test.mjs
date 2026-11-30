@@ -12,11 +12,12 @@ test("catálogo tem IDs únicos e objetivo ativo realmente disponível", () => {
   assert.equal(active.contentStatus, "complete");
 });
 
-test("estrutura cobre OAB primeira e segunda fases sem inventar conteúdo", () => {
+test("catálogo ativa OAB primeira fase e preserva os percursos da segunda fase", () => {
   const first = catalog.tracks.find((track) => track.id === "oab-first-phase");
-  assert.equal(first.contentStatus, "planned");
-  assert.ok(first.subjects.length >= 20);
-  assert.deepEqual(first.capabilities, ["daily-adaptive-training", "subject-drills", "objective-questions", "error-notebook", "statute-reading", "frequency-radar", "spaced-review", "objective-simulations"]);
+  assert.equal(first.contentStatus, "complete");
+  assert.equal(first.subjects.length, 20);
+  assert.ok(first.capabilities.includes("initial-diagnostic"));
+  assert.ok(first.capabilities.includes("objective-simulations"));
   const secondPhase = catalog.tracks.filter((track) => track.examFamilyId === "oab" && track.stageId === "second-phase");
   assert.equal(secondPhase.length, 7);
   assert.equal(secondPhase.filter((track) => track.contentStatus === "complete").length, 1);

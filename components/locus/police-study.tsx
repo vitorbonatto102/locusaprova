@@ -60,6 +60,7 @@ export function PoliceDashboard({ setView, minutes, startReview }: { setView: (v
 
 export function PoliceSession({ mode, setView, minutes, topicId }: { mode: "diagnostic" | "daily" | "review"; setView: (view: PoliceView) => void; minutes: number; topicId?: string | null }) {
   const [session, setSession] = useState<{ id: string; currentIndex: number; total: number; question: Question | null; canGoBack: boolean } | null>(null);
+  const [previous, setPrevious] = useState<Question | null>(null);
   const [answer, setAnswer] = useState<boolean | null>(null);
   const [confidence, setConfidence] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ attempt: { isCorrect: boolean; rawScore: number; correctAnswer: boolean; category: string | null }; feedback: { explanation: string; decisionPoint: string; misconception: string; source: Question["source"]; isOfficial: boolean }; review: { nextReviewAt: string; reason: string }; session: { complete: boolean; currentIndex: number; total: number; nextQuestion: Question | null } } | null>(null);
@@ -74,6 +75,7 @@ export function PoliceSession({ mode, setView, minutes, topicId }: { mode: "diag
   useEffect(() => { start(); }, [start]);
   useEffect(() => {
     function key(event: KeyboardEvent) {
+      if (previous || event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement) return;
       if (feedback) { if (event.key === "Enter") next(); return; }
       if (event.key.toLowerCase() === "c") setAnswer(true);
       if (event.key.toLowerCase() === "e") setAnswer(false);
@@ -94,11 +96,17 @@ export function PoliceSession({ mode, setView, minutes, topicId }: { mode: "diag
     setSession({ ...session, currentIndex: feedback.session.currentIndex, question: feedback.session.nextQuestion, canGoBack: true }); setAnswer(null); setConfidence(null); setFeedback(null); started.current = Date.now(); window.scrollTo({ top: 0, behavior: "smooth" });
   }
   async function goBack() {
-    if (!session || session.currentIndex <= 0 || feedback) return;
+    if (!session || session.currentIndex <= 0 || feedback || saving) return;
     const response = await fetch("/api/police/session", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ sessionId: session.id, index: session.currentIndex - 1 }) });
-    const data = await response.json(); if (response.ok) { setSession(data.session); setAnswer(null); setConfidence(null); started.current = Date.now(); }
+    const data = await response.json(); if (response.ok) setPrevious(data.session.question);
+    else setError(data.error ?? "Não foi possível consultar a questão anterior.");
   }
   if (loading || !session?.question) return <LoadingState error={error} />;
+  if (previous) return <section className="rounded-[24px] border bg-white p-6">
+    <h2 className="font-display text-xl font-semibold">Questão anterior já respondida</h2>
+    <p className="mt-3">{previous.statement}</p>
+    <Button className="mt-5" onClick={() => setPrevious(null)}>Retomar questão atual</Button>
+  </section>;
   const question = session.question;
   return <><PageTitle eyebrow={`${mode === "diagnostic" ? "Diagnóstico inicial" : mode === "review" ? "Micro-sessão de revisão" : "Treino adaptativo"} · ${Math.min(session.currentIndex + 1, session.total)}/${session.total}`} title={subjectNames[question.subjectId] ?? "Questão objetiva"} copy="Julgue o item antes de ver a correção. Em seguida, informe o grau de confiança na resposta." action={<Badge variant="outline" className="bg-white">Progresso salvo</Badge>} />
     <Progress value={session.currentIndex / session.total * 100} className="mb-5 h-1.5" />

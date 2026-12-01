@@ -72,7 +72,7 @@ export async function POST(request: Request) {
           tx.select().from(objectiveAttempts).where(eq(objectiveAttempts.userId, USER_ID)),
           tx.select().from(learningErrors).where(and(eq(learningErrors.userId, USER_ID), isNull(learningErrors.resolvedAt))),
         ]);
-        selected = buildMemoryPlan({ questions: program.questions, allQuestions: policeQuestions, reviews, attempts, errors: errors.filter((row) => program.questions.some((question) => question.id === row.questionId)), minutes: Math.max(3, Math.min(120, Number(payload.minutes) || learner.dailyMinutes)), examDate: learner.goalDate ?? (isOabFirst ? "2027-01-10" : null), now }).questions.map((entry: { question: (typeof program.questions)[number] }) => entry.question);
+        selected = buildMemoryPlan({ questions: program.questions, allQuestions: policeQuestions, reviews, attempts, errors: errors.filter((row) => program.questions.some((question) => question.id === row.questionId)), minutes: Math.max(3, Math.min(120, Number(payload.minutes) || learner.dailyMinutes)), examDate: learner.goalDate ?? program.expansion?.examDate ?? (isOabFirst ? "2027-01-10" : null), topicWeights: program.topicWeights, now }).questions.map((entry: { question: (typeof program.questions)[number] }) => entry.question);
       }
       if (mode.startsWith("review:")) {
         const history = await tx.select().from(objectiveAttempts).where(eq(objectiveAttempts.userId, USER_ID));

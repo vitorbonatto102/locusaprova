@@ -7,6 +7,8 @@ import cpnuNotice from "@/data/cpnu/bloco-5-2025.json";
 import { cpnuQuestions } from "@/data/cpnu/questions";
 import { oabFirstNotice } from "@/data/oab-first/notice";
 import { oabFirstQuestions } from "@/data/oab-first/questions";
+import { newNotices, newExamTopicWeights, type NewNotice } from "@/data/concursos-2026/notices";
+import { expansionQuestions } from "@/data/concursos-2026/content";
 
 export type PoliceQuestion = {
   id: string; type: string; statement: string; options?: Record<string, string>; correctAnswer: boolean | string; explanation: string;
@@ -24,7 +26,19 @@ const oabFirstTarget = {
   boardId: "fgv", label: "OAB · 1ª fase · 48º EOU", status: "active",
   knowledgeNodeIds: oabFirstNotice.knowledgeTree.flatMap((subject) => subject.topics.map((topic) => topic.id)),
 };
-export const policeTargets = { ...targetData, targets: [...targetData.targets, oabFirstTarget] };
+const expansionTargets = newNotices.map((notice) => ({
+  id: notice.targetId, trackId: notice.trackId, mode: "notice", careerId: notice.stageId === "courts" ? "judiciary" : "public-administration",
+  institutionId: notice.institutionId, positionId: notice.positionId, noticeId: notice.id,
+  label: `${notice.institution} · ${notice.position}`, status: notice.status,
+  knowledgeNodeIds: notice.knowledgeTree.flatMap((subject) => subject.topics.map((topic) => topic.id)),
+}));
+export const policeTargets = {
+  ...targetData,
+  boards: [...targetData.boards, ...(targetData.boards.some((board) => board.id === "fcc") ? [] : [{ id: "fcc", name: "Fundação Carlos Chagas", scoringStrategies: ["standard_multiple_choice"] }])],
+  institutions: [...targetData.institutions, { id: "prefeitura-ijui", name: "Prefeitura de Ijuí", scope: "municipal" }, { id: "trt4", name: "Tribunal Regional do Trabalho da 4ª Região", scope: "regional" }],
+  positions: [...targetData.positions, ...newNotices.map((notice) => ({ id: notice.positionId, name: notice.position, institutionId: notice.institutionId }))],
+  targets: [...targetData.targets, oabFirstTarget, ...expansionTargets],
+};
 export const PF_TARGET_ID = "pf-agent-2025";
 export const PF_TRACK_ID = "public-exams-police-pf-agent-2025";
 export const PRF_TARGET_ID = "prf-2021";
@@ -32,16 +46,24 @@ export const PRF_TRACK_ID = "public-exams-police-prf";
 export const CPNU_TARGET_ID = "cpnu2-bloco-5-2025";
 export const CPNU_TRACK_ID = "public-exams-cpnu-bloco-5";
 
-export const policePrograms = [
-  { targetId: PF_TARGET_ID, trackId: PF_TRACK_ID, institutionId: "pf", positionId: "pf-agent", notice: pfNotice as unknown as PoliceNotice, questions: pfQuestionData as PoliceQuestion[] },
-  { targetId: PRF_TARGET_ID, trackId: PRF_TRACK_ID, institutionId: "prf", positionId: "prf-policial", notice: prfNotice, questions: prfQuestionData as PoliceQuestion[] },
-  { targetId: CPNU_TARGET_ID, trackId: CPNU_TRACK_ID, institutionId: "cpnu2", positionId: "cpnu2-bloco-5", notice: cpnuNotice as unknown as PoliceNotice, questions: cpnuQuestions as PoliceQuestion[] },
-  { targetId: OAB_FIRST_TARGET_ID, trackId: OAB_FIRST_TRACK_ID, institutionId: "cfoab", positionId: "oab-first-phase-candidate", notice: oabFirstNotice as unknown as PoliceNotice, questions: oabFirstQuestions as PoliceQuestion[] },
+type ObjectiveProgram = {
+  targetId: string; trackId: string; institutionId: string; positionId: string; boardId: string;
+  notice: PoliceNotice; questions: PoliceQuestion[]; expansion?: NewNotice; topicWeights?: Record<string, number>;
+};
+export const policePrograms: ObjectiveProgram[] = [
+  { targetId: PF_TARGET_ID, trackId: PF_TRACK_ID, institutionId: "pf", positionId: "pf-agent", boardId: "cebraspe", notice: pfNotice as unknown as PoliceNotice, questions: pfQuestionData as PoliceQuestion[] },
+  { targetId: PRF_TARGET_ID, trackId: PRF_TRACK_ID, institutionId: "prf", positionId: "prf-policial", boardId: "cebraspe", notice: prfNotice, questions: prfQuestionData as PoliceQuestion[] },
+  { targetId: CPNU_TARGET_ID, trackId: CPNU_TRACK_ID, institutionId: "cpnu2", positionId: "cpnu2-bloco-5", boardId: "fgv", notice: cpnuNotice as unknown as PoliceNotice, questions: cpnuQuestions as PoliceQuestion[] },
+  { targetId: OAB_FIRST_TARGET_ID, trackId: OAB_FIRST_TRACK_ID, institutionId: "cfoab", positionId: "oab-first-phase-candidate", boardId: "fgv", notice: oabFirstNotice as unknown as PoliceNotice, questions: oabFirstQuestions as PoliceQuestion[] },
+  ...newNotices.map((notice) => ({
+    ...notice, notice: notice as unknown as PoliceNotice, expansion: notice, topicWeights: newExamTopicWeights(notice),
+    questions: expansionQuestions.filter((question) => question.trackId === notice.trackId),
+  })),
 ];
 export const policeNotice = pfNotice;
 export const policeQuestions = policePrograms.flatMap((program) => program.questions);
 
-export function getPoliceProgramByTrackId(trackId: string) { return policePrograms.find((program) => program.trackId === trackId) ?? null; }
+export function getPoliceProgramByTrackId(trackId: string) { return policePrograms.find((program) => program.trackId === trackId && program.expansion?.status !== "planned") ?? null; }
 export function getPoliceProgramByTargetId(targetId: string) { return policePrograms.find((program) => program.targetId === targetId) ?? null; }
 export function getPoliceQuestion(id: string) { return policeQuestions.find((question) => question.id === id) ?? null; }
 export function publicQuestion(question: PoliceQuestion | null) {

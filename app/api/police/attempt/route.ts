@@ -8,6 +8,7 @@ import { getPoliceProgramByTargetId, getPoliceQuestion, policeQuestions, publicQ
 import { ensureUser } from "@/lib/user-context";
 import { getAuthenticatedUser, unauthorized } from "@/lib/auth";
 import { lockLearner } from "@/lib/study-write";
+import { newExamAnswerPoints } from "@/data/concursos-2026/notices";
 
 export async function POST(request: Request) {
   const user = await getAuthenticatedUser();
@@ -43,7 +44,9 @@ export async function POST(request: Request) {
         return result(saved, session.currentIndex, review?.scheduledFor ?? null, 200);
       }
       if (session.status !== "active" || ids[session.currentIndex] !== question.id) return Response.json({ error: "Atualize a sessão para continuar da questão atual" }, { status: 409 });
-      const rawScore = scoreObjective({ strategy: program.notice.objectiveExam.scoringStrategy, answer, correctAnswer: question.correctAnswer });
+      const rawScore = program.expansion
+        ? isCorrect ? newExamAnswerPoints(program.expansion, question.subjectId) : 0
+        : scoreObjective({ strategy: program.notice.objectiveExam.scoringStrategy, answer, correctAnswer: question.correctAnswer });
       const attempt = { id: attemptId, userId: USER_ID, examTargetId: session.examTargetId, questionId: question.id, sessionType: session.sessionType, answerJson: JSON.stringify(answer), isCorrect, rawScore, confidence, durationSeconds: Math.trunc(Math.max(0, Math.min(3600, Number(payload.durationSeconds) || 0))), errorCategory: category, createdAt: now };
       await tx.insert(objectiveAttempts).values(attempt);
       const history = await tx.select().from(objectiveAttempts).where(eq(objectiveAttempts.userId, USER_ID));

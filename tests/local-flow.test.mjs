@@ -184,4 +184,30 @@ test("fluxo HTTP em banco descartável: cadastro, diagnóstico, revisão, simula
   assert.equal((await ok("/api/flashcards?mode=all&summary=1")).customCount, 0);
   assert.equal((await sql`select count(*)::integer as total from locus.knowledge_mastery where user_id=${second.data.user.id}`)[0].total, 0);
   assert.equal((await request("/api/police/attempt", answer)).status, 404);
+
+  for (const [trackId, examDate, alternatives, questionId, points] of [
+    ["public-exams-ijui-assessor-2026", "2026-12-20", 4, "ijui-assessor-2026-", [0.7, 0.8, 2, 1.8]],
+    ["public-exams-trt4-tecnico-2026", "2027-01-31", 5, "trt4-tecnico-2026-", [1 / 9, 2 / 9]],
+  ]) {
+    await ok("/api/profile", { trackId, examDate, dailyMinutes: 30, availableWeekdays: [0, 1, 2, 3, 4, 5, 6] });
+    const overview = await ok("/api/police/overview");
+    assert.ok(overview.knowledge.counts.topics > 20);
+    assert.ok(overview.plan.length > 0);
+    assert.equal((await ok("/api/study-plan")).settings.examDate, examDate);
+    const deck = await ok("/api/flashcards?mode=quick&minutes=5");
+    assert.equal(deck.cards.length, 5);
+    const active = (await ok("/api/police/session", { mode: "diagnostic" })).session;
+    assert.ok(active.question.id.startsWith(questionId));
+    assert.equal(Object.keys(active.question.options).length, alternatives);
+    assert.equal(active.question.correctAnswer, undefined);
+    const [firstRow] = await sql`select correct_answer_json from locus.question_bank where id=${active.question.id}`;
+    const correctOption = JSON.parse(firstRow.correct_answer_json);
+    const first = await ok("/api/police/attempt", { sessionId: active.id, questionId: active.question.id, answer: correctOption, confidence: 3 });
+    assert.ok(points.some((value) => Math.abs(first.attempt.rawScore - value) < 1e-9));
+    const next = first.session.nextQuestion;
+    const [secondRow] = await sql`select correct_answer_json from locus.question_bank where id=${next.id}`;
+    const incorrectOption = Object.keys(next.options).find((key) => key !== JSON.parse(secondRow.correct_answer_json));
+    await ok("/api/police/attempt", { sessionId: active.id, questionId: next.id, answer: incorrectOption, confidence: 5 });
+    assert.ok((await ok("/api/police/errors")).errors.some((row) => row.questionId === next.id && row.confidence === 5));
+  }
 });

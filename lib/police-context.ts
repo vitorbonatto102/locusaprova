@@ -24,16 +24,17 @@ async function seedCatalog(db: ReturnType<typeof getDb>, now: Date) {
   await db.insert(examCategories).values({ id: policeTargets.category.id, name: policeTargets.category.name, createdAt: now }).onConflictDoNothing();
   await db.insert(careers).values({ id: policeTargets.career.id, categoryId: policeTargets.category.id, name: policeTargets.career.name, createdAt: now }).onConflictDoNothing();
   await db.insert(careers).values({ id: "public-administration", categoryId: policeTargets.category.id, name: "Administração pública", createdAt: now }).onConflictDoNothing();
+  await db.insert(careers).values({ id: "judiciary", categoryId: policeTargets.category.id, name: "Tribunais", createdAt: now }).onConflictDoNothing();
   await db.insert(examCategories).values({ id: "oab", name: "Exame de Ordem", createdAt: now }).onConflictDoNothing();
   await db.insert(careers).values({ id: "oab-exam", categoryId: "oab", name: "Advocacia", createdAt: now }).onConflictDoNothing();
   await db.insert(boards).values(policeTargets.boards.map((board) => ({ id: board.id, name: board.name, profileJson: JSON.stringify({ scoringStrategies: board.scoringStrategies }), createdAt: now }))).onConflictDoNothing();
-  await db.insert(institutions).values(policeTargets.institutions.map((institution) => ({ ...institution, careerId: institution.id === "cpnu2" ? "public-administration" : policeTargets.career.id, createdAt: now }))).onConflictDoNothing();
+  await db.insert(institutions).values(policeTargets.institutions.map((institution) => ({ ...institution, careerId: institution.id === "trt4" ? "judiciary" : ["cpnu2", "prefeitura-ijui"].includes(institution.id) ? "public-administration" : policeTargets.career.id, createdAt: now }))).onConflictDoNothing();
   await db.insert(institutions).values({ id: "cfoab", name: "Conselho Federal da OAB", scope: "national", careerId: "oab-exam", createdAt: now }).onConflictDoNothing();
   await db.insert(positions).values(policeTargets.positions.map((position) => ({ ...position, createdAt: now }))).onConflictDoNothing();
   await db.insert(positions).values({ id: "oab-first-phase-candidate", institutionId: "cfoab", name: "Examinando · 1ª fase", createdAt: now }).onConflictDoNothing();
   await db.insert(examNotices).values([
     ...policePrograms.map((program) => ({
-      id: program.notice.id, institutionId: program.institutionId, positionId: program.positionId, boardId: ["cpnu2-bloco-5-2025", "oab-48-first-phase-2027"].includes(program.targetId) ? "fgv" : "cebraspe",
+      id: program.notice.id, institutionId: program.institutionId, positionId: program.positionId, boardId: program.boardId,
       title: program.notice.title, publishedAt: program.notice.publishedAt, scoringStrategy: program.notice.objectiveExam.scoringStrategy,
       rulesJson: JSON.stringify({ stages: program.notice.stages, objectiveExam: program.notice.objectiveExam, discursiveExam: program.notice.discursiveExam }),
       sourceUrl: program.notice.source.sourceUrl, sourceDocument: program.notice.source.sourceDocument,
@@ -67,7 +68,7 @@ async function seedCatalog(db: ReturnType<typeof getDb>, now: Date) {
     return {
       id: `${target.id}:${nodeId}`, noticeId: target.noticeId, examTargetId: target.id, knowledgeNodeId: nodeId,
       isRequired: true, relevance: 1, blockId: topic?.block ?? null, sourcePage: typeof topic?.page === "number" ? topic.page : null,
-      sourceUrl: program?.trackId === "oab-first-phase" ? (program.notice.knowledgeTree.flatMap((subject) => subject.topics).find((item) => item.id === nodeId) as { sourceUrl?: string } | undefined)?.sourceUrl ?? program.notice.source.sourceUrl : program?.notice.source.sourceUrl ?? "https://www.pc.rs.gov.br/upload/arquivos/202510/24083812-edital-de-abertura-agentes-admin-correto.pdf",
+        sourceUrl: program?.trackId === "oab-first-phase" || program?.expansion ? (program.notice.knowledgeTree.flatMap((subject) => subject.topics).find((item) => item.id === nodeId) as { sourceUrl?: string } | undefined)?.sourceUrl ?? program.notice.source.sourceUrl : program?.notice.source.sourceUrl ?? "https://www.pc.rs.gov.br/upload/arquivos/202510/24083812-edital-de-abertura-agentes-admin-correto.pdf",
     };
   }));
   for (let index = 0; index < noticeKnowledgeValues.length; index += 9) {
@@ -76,7 +77,7 @@ async function seedCatalog(db: ReturnType<typeof getDb>, now: Date) {
   const questionValues = policePrograms.flatMap((program) => program.questions.map((question) => ({
     id: question.id, statement: question.statement, questionType: question.type, optionsJson: JSON.stringify(question.options ?? []), correctAnswerJson: JSON.stringify(question.correctAnswer),
     explanation: question.explanation, decisionPoint: question.decisionPoint, misconception: question.misconception,
-    boardId: program.trackId === "oab-first-phase" ? question.isOfficial ? "fgv" : null : program.targetId === "cpnu2-bloco-5-2025" ? "fgv" : "cebraspe", institutionId: program.institutionId, positionId: program.positionId, examNoticeId: program.notice.id,
+    boardId: program.trackId === "oab-first-phase" || program.expansion ? question.isOfficial ? program.boardId : null : program.boardId, institutionId: program.institutionId, positionId: program.positionId, examNoticeId: program.notice.id,
     difficulty: question.difficulty, sourceJson: JSON.stringify({ ...question.source, subjectId: question.subjectId, topicIds: question.topicIds, subtopicIds: question.subtopicIds ?? [], skills: question.skills }), isOfficial: question.isOfficial,
     author: "Locus", reviewer: question.validationStatus === "legal_source_verified" ? "fonte legal conferida" : "revisão editorial",
     legalReviewStatus: question.validationStatus, legalVersion: "legalVersion" in question.source ? question.source.legalVersion ?? null : null,

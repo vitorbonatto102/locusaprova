@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import type { StudyTrack } from "@/lib/study-track";
 
-type PlanView = "today" | "plan" | "train" | "reviews" | "mastery" | "simulator" | "flashcards";
+type PlanView = "today" | "plan" | "train" | "reviews" | "mastery" | "simulator" | "flashcards" | "exam";
 type Settings = { examDate: string; dailyMinutes: number; availableWeekdays: number[]; preparationLevel: "starting" | "studying" | "advanced" };
 type Activity = {
   id: string; activityDate: string; kind: string; title: string; focusLabel: string | null; reason: string;
@@ -29,7 +29,7 @@ type PlanData = {
 };
 
 const weekdays = [[1, "Seg"], [2, "Ter"], [3, "Qua"], [4, "Qui"], [5, "Sex"], [6, "Sáb"], [0, "Dom"]] as const;
-const kindLabels: Record<string, string> = { new_content: "Conteúdo novo", review: "Revisão", flashcards: "Flashcards", questions: "Questões", simulation: "Simulado", manual_piece: "Fora da plataforma", external_reference: "Fonte oficial", external_custom: "Atividade externa" };
+const kindLabels: Record<string, string> = { new_content: "Conteúdo novo", review: "Revisão", flashcards: "Flashcards", questions: "Questões", simulation: "Simulado", manual_piece: "Fora da plataforma", written_practice: "Prática escrita", external_reference: "Fonte oficial", external_custom: "Atividade externa" };
 const kindTone: Record<string, string> = { new_content: "bg-sky-50 text-sky-800", review: "bg-amber-50 text-amber-800", flashcards: "bg-cyan-50 text-cyan-800", questions: "bg-indigo-50 text-indigo-800", simulation: "bg-violet-50 text-violet-800", manual_piece: "bg-emerald-50 text-emerald-800", external_reference: "bg-emerald-50 text-emerald-800", external_custom: "bg-slate-100 text-slate-800" };
 
 function localDate() { return new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(new Date()); }

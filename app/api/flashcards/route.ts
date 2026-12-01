@@ -5,7 +5,8 @@ import units from "@/data/exam-units.json";
 import exercises from "@/data/exercises.json";
 import confusionPairs from "@/data/confusion-pairs.json";
 import adaptiveDrills from "@/data/oab-penal/adaptive-drills.json";
-import { flashcards, type FlashcardDefinition, type FlashcardType } from "@/data/flashcards";
+import { flashcards, flashcardsForTrack, type FlashcardDefinition, type FlashcardType } from "@/data/flashcards";
+import { getNewNotice } from "@/data/concursos-2026/notices";
 import { resolveTrainingItem } from "@/lib/corpus.mjs";
 import { flashcardSchedule, flashcardSummary, selectFlashcards } from "@/lib/flashcard-engine.mjs";
 import { memoryStatus, objectiveMemoryByNode, penalMemoryBySkill } from "@/lib/memory-engine.mjs";
@@ -94,7 +95,7 @@ export async function GET(request: Request) {
     const track = getStudyTrack(learner.activeTrackId);
     if (!track || track.contentStatus !== "complete") return Response.json({ error: "Objetivo ativo indisponível" }, { status: 409 });
     const personalRows = await db.select().from(customFlashcards).where(and(eq(customFlashcards.userId, identity.id), eq(customFlashcards.trackId, track.id), eq(customFlashcards.active, true))).orderBy(desc(customFlashcards.createdAt));
-    const cards = [...flashcards.filter((card) => card.tracks.includes(track.id)), ...personalRows.map(customDefinition)];
+    const cards = [...flashcardsForTrack(track.id, getNewNotice(track.id)), ...personalRows.map(customDefinition)];
     const cardIds = cards.map((card) => card.id);
     const [progress, signals] = await Promise.all([
       cardIds.length ? db.select().from(flashcardProgress).where(and(eq(flashcardProgress.userId, identity.id), inArray(flashcardProgress.cardId, cardIds))) : Promise.resolve([]),

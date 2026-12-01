@@ -33,7 +33,7 @@ export async function GET() {
     ]);
     const relevantReviews = reviews.filter((review) => topicIds.has(review.knowledgeNodeId));
     const relevantErrors = errors.filter((error) => questionIds.has(error.questionId));
-    const plan = buildMemoryPlan({ questions: program.questions, allQuestions: policeQuestions, reviews: relevantReviews, attempts, errors: relevantErrors, minutes: Math.min(120, learner?.dailyMinutes ?? 30), examDate: learner?.goalDate ?? (isOab ? "2027-01-10" : null), now });
+    const plan = buildMemoryPlan({ questions: program.questions, allQuestions: policeQuestions, reviews: relevantReviews, attempts, errors: relevantErrors, minutes: Math.min(120, learner?.dailyMinutes ?? 30), examDate: learner?.goalDate ?? program.expansion?.examDate ?? (isOab ? "2027-01-10" : null), topicWeights: program.topicWeights, now });
     const targetAttempts = attempts.filter((attempt) => attempt.examTargetId === program.targetId);
     const score = targetAttempts.slice(0, 80).reduce((total, attempt) => total + attempt.rawScore, 0);
     const correct = targetAttempts.slice(0, 80).filter((attempt) => attempt.isCorrect).length;
@@ -86,7 +86,7 @@ export async function GET() {
       },
       knowledge: { counts: countKnowledgeTree(treeWithCoverage), subjects: aggregateKnowledgeTree(treeWithCoverage, memoryRows) },
       memory: { consolidated: measured.filter((row) => row.state === "consolidated").length, atRisk: measured.filter((row) => row.state === "at-risk").length, relearn: measured.filter((row) => ["relearn", "misconception"].includes(row.state)).length, unstable: measured.filter((row) => row.state === "unstable").length },
-      plan: plan.questions.map((entry: { question: { id: string; subjectId: string; topicIds: string[] }; topicId: string; reason: string; reasons: string[] }) => ({ questionId: entry.question.id, subjectId: entry.question.subjectId, topicIds: entry.question.topicIds, topicId: entry.topicId, reason: entry.reason, reasons: entry.reasons })),
+      plan: plan.questions.map((entry: { question: { id: string; subjectId: string; topicIds: string[] }; topicId: string; reason: string; reasons: string[] }) => ({ questionId: entry.question.id, subjectId: entry.question.subjectId, topicIds: entry.question.topicIds, topicId: entry.topicId, reason: program.expansion ? entry.reasons.slice(0, 2).join(" · ") || entry.reason : entry.reason, reasons: entry.reasons })),
       reviewCards,
       performance: { subjects: subjectPerformance, evolution: dailyPerformance, retentionEvolution: memoryTimelineByDay({ attempts, questions: policeQuestions, nodeIds: topicIds, now }), estimatedScore, estimatedFrom: diagnosticRows.length, lastSimulation: lastSimulation ?? null, recurringErrors: Object.entries(relevantErrors.reduce<Record<string, number>>((acc, error) => { acc[error.knowledgeNodeId] = (acc[error.knowledgeNodeId] ?? 0) + 1; return acc; }, {})).filter(([, count]) => count > 1).map(([id, count]) => ({ id, name: nodeNames.get(id) ?? id, count })) },
       comparison: { referenceTarget: reference.label, currentTarget: target.label, overlapRatio: overlap.overlapRatio, shared: overlap.shared.map((id: string) => ({ id, name: nodeNames.get(id) ?? id })), newNodes: overlap.newNodes.map((id: string) => ({ id, name: nodeNames.get(id) ?? id })), noLongerRequired: overlap.noLongerRequired },

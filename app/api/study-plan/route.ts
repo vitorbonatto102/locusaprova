@@ -45,7 +45,7 @@ async function focusForTrack(db: ReturnType<typeof getDb>, userId: string, track
       db.select().from(knowledgeReviews).where(and(eq(knowledgeReviews.userId, userId), isNull(knowledgeReviews.completedAt))),
       db.select().from(learningErrors).where(and(eq(learningErrors.userId, userId), isNull(learningErrors.resolvedAt))),
     ]);
-    const plan = buildMemoryPlan({ questions: program.questions, allQuestions: policeQuestions, attempts: history, reviews, errors: errors.filter((row) => questionIds.has(row.questionId)), minutes: 120, examDate, now });
+    const plan = buildMemoryPlan({ questions: program.questions, allQuestions: policeQuestions, attempts: history, reviews, errors: errors.filter((row) => questionIds.has(row.questionId)), minutes: 120, examDate, topicWeights: program.topicWeights, now });
     const names = new Map<string, string>();
     for (const subject of program.notice.knowledgeTree) for (const topic of subject.topics) {
       names.set(topic.id, topic.name);
@@ -98,7 +98,8 @@ export async function GET(request: Request) {
       db.select().from(studyPlanActivities).where(and(eq(studyPlanActivities.userId, identity.id), eq(studyPlanActivities.trackId, track.id))).orderBy(studyPlanActivities.activityDate),
       focusForTrack(db, identity.id, track.id, settings.examDate, now),
     ]);
-    const generated = buildStudyWeek({ track, settings: serializeSettings(settings), focuses, weekStart, today, carryover: overdue.length });
+    const contest = getPoliceProgramByTrackId(track.id)?.expansion;
+    const generated = buildStudyWeek({ track: { ...track, initialQuestionBank: Boolean(contest), writtenPractice: contest?.writing?.format }, settings: serializeSettings(settings), focuses, weekStart, today, carryover: overdue.length });
     await db.transaction(async (tx) => {
       await lockLearner(tx, identity.id);
       const existing = new Map(allRecords.map((row) => [row.id, row]));

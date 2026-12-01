@@ -6,7 +6,7 @@ import pfNotice from "../data/police/pf-agent-2025.json" with { type: "json" };
 import taxonomy from "../data/taxonomy.json" with { type: "json" };
 import { flashcardSchedule, flashcardState, selectFlashcards } from "../lib/flashcard-engine.mjs";
 
-test("catálogo tem 450 cartões únicos, concisos e com fonte identificada", () => {
+test("catálogo preserva os 450 cartões de OAB e PF e valida os cartões adicionais", () => {
   const ids = new Set(), fronts = new Set(), types = new Set();
   for (const card of flashcards) {
     assert.ok(!ids.has(card.id), card.id); ids.add(card.id);
@@ -18,7 +18,7 @@ test("catálogo tem 450 cartões únicos, concisos e com fonte identificada", ()
     assert.ok(card.knowledgeKey && card.topicId && card.subtopic, card.id);
     if (card.id.startsWith("ed-")) assert.match(card.explanation, /^Fundamentação: .+\.$/, card.id);
   }
-  assert.equal(flashcards.length, 450);
+  assert.equal(flashcards.filter((card) => !card.id.startsWith("concursos-2026-")).length, 450);
   assert.deepEqual([...types].sort(), ["cloze", "comparison", "concept", "formula_nonlegal", "legal_basis", "microcase", "piece_thesis", "rule_exception"]);
 });
 

@@ -2,6 +2,8 @@ import { editorialCards } from "./flashcards-editorial.ts";
 import { oabFirstEditorial } from "./flashcards-oab-first.ts";
 import { oabPenalEditorial } from "./flashcards-oab-penal.ts";
 import { pfEditorial } from "./flashcards-pf.ts";
+import { expansionCards } from "./concursos-2026/content.ts";
+import { activeNewNotices, type NewNotice } from "./concursos-2026/notices.ts";
 
 export type FlashcardType = "concept" | "comparison" | "cloze" | "rule_exception" | "microcase" | "legal_basis" | "formula_nonlegal" | "piece_thesis";
 
@@ -35,7 +37,7 @@ const lei9784 = planalto("Lei nº 9.784/1999 — Processo Administrativo Federal
 const lei11343 = planalto("Lei nº 11.343/2006 — Lei de Drogas", "https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2006/lei/l11343.htm");
 const editalPf = { label: "Edital PF Policial 2025 atualizado até a retificação nº 4", url: "https://cdn.cebraspe.org.br/concursos/pf_25/arquivos/Ed_1_PF_25_Abertura_Atualizado_ate_ret_4.pdf", version: "certame de referência 2025; consulta em 30/11/2026" };
 
-export const flashcards: FlashcardDefinition[] = [
+const originalFlashcards: FlashcardDefinition[] = [
   {
     id: "oab1-ethics-private-acts", tracks: ["oab-first-phase"], type: "rule_exception", disciplineId: "subject-oab-ethics", disciplineLabel: "Ética Profissional", topicId: "oab-advocacy-activity", topicLabel: "Atividade e inscrição na OAB", subtopic: "Atos privativos", knowledgeKey: "oab-advocacy-activity",
     front: "A impetração de habeas corpus é atividade privativa da advocacia?", back: "Não. O art. 1º, § 1º, do Estatuto exclui a impetração de habeas corpus da atividade privativa de advocacia.", explanation: "A exceção evita confundir a capacidade postulatória geral com a tutela urgente da liberdade.", source: estatutoOab,
@@ -174,3 +176,27 @@ export const flashcards: FlashcardDefinition[] = [
   ...editorialCards(oabPenalEditorial),
   ...editorialCards(pfEditorial),
 ];
+
+const coveredTopics = activeNewNotices.map((notice) => ({
+  trackId: notice.trackId,
+  topics: new Set(notice.knowledgeTree.flatMap((subject) => subject.topics.map((topic) => topic.id))),
+}));
+export const flashcards: FlashcardDefinition[] = [
+  ...originalFlashcards.map((card) => ({
+    ...card,
+    tracks: [...card.tracks, ...coveredTopics.filter(({ topics }) => card.knowledgeKey === card.topicId && topics.has(card.topicId)).map(({ trackId }) => trackId)],
+  })),
+  ...expansionCards,
+];
+
+export function flashcardsForTrack(trackId: string, notice?: NewNotice) {
+  const cards = flashcards.filter((card) => card.tracks.includes(trackId));
+  if (!notice) return cards;
+  return cards.map((card) => {
+    const subject = notice.knowledgeTree.find((entry) => entry.topics.some((topic) => topic.id === card.topicId));
+    const topic = subject?.topics.find((entry) => entry.id === card.topicId);
+    return subject && topic
+      ? { ...card, disciplineId: subject.id, disciplineLabel: subject.name, topicLabel: topic.name }
+      : card;
+  });
+}

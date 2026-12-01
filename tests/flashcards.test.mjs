@@ -1,21 +1,48 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { flashcards } from "../data/flashcards.ts";
+import { oabFirstNotice } from "../data/oab-first/notice.ts";
+import pfNotice from "../data/police/pf-agent-2025.json" with { type: "json" };
+import taxonomy from "../data/taxonomy.json" with { type: "json" };
 import { flashcardSchedule, flashcardState, selectFlashcards } from "../lib/flashcard-engine.mjs";
 
-test("base inicial cobre as três trilhas e todos os formatos sem duplicidade", () => {
+test("catálogo tem 450 cartões únicos, concisos e com fonte identificada", () => {
   const ids = new Set(), fronts = new Set(), types = new Set();
   for (const card of flashcards) {
     assert.ok(!ids.has(card.id), card.id); ids.add(card.id);
-    const front = card.front.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\W/g, "");
+    const front = card.front.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
     assert.ok(!fronts.has(front), card.id); fronts.add(front);
     types.add(card.type);
-    assert.ok(card.front.length >= 25 && card.back.length >= 15, card.id);
-    assert.ok(card.source.label && card.source.url.startsWith("https://"), card.id);
+    assert.ok(card.front.length >= 25 && card.front.length <= 220 && card.back.length >= 4 && card.back.length <= 220, card.id);
+    assert.ok(card.source.label && card.source.version && new URL(card.source.url).protocol === "https:", card.id);
     assert.ok(card.knowledgeKey && card.topicId && card.subtopic, card.id);
+    if (card.id.startsWith("ed-")) assert.match(card.explanation, /^Fundamentação: .+\.$/, card.id);
   }
-  for (const track of ["oab-first-phase", "oab-second-phase-penal", "public-exams-police-pf-agent-2025"]) assert.ok(flashcards.filter((card) => card.tracks.includes(track)).length >= 10, track);
+  assert.equal(flashcards.length, 450);
   assert.deepEqual([...types].sort(), ["cloze", "comparison", "concept", "formula_nonlegal", "legal_basis", "microcase", "piece_thesis", "rule_exception"]);
+});
+
+test("metas por trilha e vínculos com as árvores de conhecimento", () => {
+  for (const [track, total, tree] of [
+    ["oab-first-phase", 200, oabFirstNotice.knowledgeTree],
+    ["public-exams-police-pf-agent-2025", 150, pfNotice.knowledgeTree],
+  ]) {
+    const cards = flashcards.filter((card) => card.tracks.includes(track));
+    assert.equal(cards.length, total, track);
+    for (const card of cards) {
+      const subject = tree.find((entry) => entry.id === card.disciplineId);
+      const topic = subject?.topics.find((entry) => entry.id === card.topicId);
+      assert.ok(topic, card.id);
+      assert.equal(card.knowledgeKey, topic.id, card.id);
+      if (card.id.startsWith("ed-")) assert.ok(topic.subtopics.includes(card.subtopic), card.id);
+    }
+    assert.deepEqual(new Set(cards.map((card) => card.topicId)), new Set(tree.flatMap((subject) => subject.topics.map((topic) => topic.id))));
+  }
+
+  const penal = flashcards.filter((card) => card.tracks.includes("oab-second-phase-penal"));
+  assert.equal(penal.length, 100);
+  assert.deepEqual(new Set(penal.map((card) => card.topicId)), new Set(taxonomy.topics.map((topic) => topic.id)));
+  for (const card of penal) assert.ok(taxonomy.skills.some((skill) => skill.id === card.knowledgeKey), card.id);
 });
 
 test("autoavaliação errada volta antes e acerto fácil amplia o intervalo", () => {

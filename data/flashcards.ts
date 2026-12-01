@@ -1,3 +1,8 @@
+import { editorialCards } from "./flashcards-editorial.ts";
+import { oabFirstEditorial } from "./flashcards-oab-first.ts";
+import { oabPenalEditorial } from "./flashcards-oab-penal.ts";
+import { pfEditorial } from "./flashcards-pf.ts";
+
 export type FlashcardType = "concept" | "comparison" | "cloze" | "rule_exception" | "microcase" | "legal_basis" | "formula_nonlegal" | "piece_thesis";
 
 export type FlashcardDefinition = {
@@ -165,4 +170,7 @@ export const flashcards: FlashcardDefinition[] = [
     id: "pf-drugs-use-trafficking", tracks: ["public-exams-police-pf-agent-2025"], type: "comparison", disciplineId: "subject-special-law", disciplineLabel: "Legislação Especial", topicId: "special-drugs", topicLabel: "Drogas", subtopic: "Lei nº 11.343/2006", knowledgeKey: "special-drugs",
     front: "A quantidade da substância, isoladamente, define porte para consumo ou tráfico?", back: "Não. A natureza e a quantidade são consideradas junto com local, condições da ação, circunstâncias sociais e pessoais, conduta e antecedentes do agente.", explanation: "A classificação exige análise conjunta dos critérios do art. 28, § 2º, sem automatismo por quantidade.", source: lei11343,
   },
+  ...editorialCards(oabFirstEditorial),
+  ...editorialCards(oabPenalEditorial),
+  ...editorialCards(pfEditorial),
 ];

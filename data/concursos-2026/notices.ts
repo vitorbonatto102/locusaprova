@@ -150,7 +150,80 @@ const commonFcc = {
   links: [{ label: "Edital 01/2026 · FCC", url: fccEdital }, { label: "Página do concurso · FCC", url: fccPortal }],
   objectiveExam: { totalItems: 60, options: 5, durationMinutes: 240, minimumTotalScore: 6, reservedMinimumScore: 4.8, maximumScore: 10, blocks: fccBlocks, scoring: { correct: 1, incorrect: 0, blank: 0 }, scoringStrategy: "standard_multiple_choice" },
 };
+export const sedeTrack = "public-exams-sede-nova-procurador-2026";
+export const sedeEdital = "https://concursos-publicacoes.s3.amazonaws.com/1132/publico/edital_abertura/edital_1_6b0f17dbd60ed.pdf?id=6b1618fd03b1c";
+export const sedeSources = {
+  organica: "https://san.uri.br/extensao/wp-content/uploads/2012/02/sede-nova_2012_1_lei_organica_municipal.pdf",
+  estatuto: "https://san.uri.br/extensao/wp-content/uploads/2012/02/sede-nova_2012_1_eststatuto-servidor-publico.pdf",
+  municipal: "https://sedenova.atende.net/cidadao/pagina/secretaria-municipal-de-administracao",
+  celeiro: "https://planejamento.rs.gov.br/upload/arquivos/201710/11104701-plano-celeiro.pdf",
+};
+const sedeBlocks: ExamBlock[] = [
+  { id: "language", label: "Língua Portuguesa", items: 5, weight: 1, minimumCorrect: 1 },
+  { id: "legislation", label: "Legislação", items: 5, weight: 1, minimumCorrect: 1 },
+  { id: "general", label: "Conhecimentos Gerais", items: 5, weight: 1, minimumCorrect: 1 },
+  { id: "math", label: "Matemática e Raciocínio Lógico", items: 5, weight: 1, minimumCorrect: 1 },
+  { id: "specific", label: "Conhecimentos Específicos", items: 20, weight: 4, minimumCorrect: 5 },
+];
+const sedeTree = [
+  pt("language", 65),
+  subject("subject-sede-law", "Legislação", "legislation", 66, [
+    topic("sede-organica", "Lei Orgânica de Sede Nova", ["Competências e bens municipais", "Câmara, prefeito e processo legislativo", "Finanças e políticas públicas"], sedeSources.organica),
+    topic("sede-estatuto", "Estatuto dos Servidores · Lei 161/1992", ["Provimento, vacância e funções", "Vantagens, licenças e disciplina"], sedeSources.estatuto),
+    topic("sede-carreira", "Plano de Carreira · Lei 2.413/2026", ["Conferir texto vigente, quadro de cargos e anexos", "Distinguir requisitos de ingresso e evolução na carreira"], sedeEdital),
+    topic("sede-igualdade", "Igualdade e proteção", ["Estatutos de igualdade racial nacional e gaúcho e Decreto RS 48.598/2011", "Maria da Penha, Pessoa Idosa e Pessoa com Deficiência"]),
+    topic("sede-constituicoes", "Constituições e probidade", ["Constituição do RS", "CF, arts. 1º a 144 e 193 a 232", "Improbidade administrativa"]),
+  ]),
+  subject("subject-current-affairs", "Conhecimentos Gerais", "general", 66, [
+    topic("sede-regiao", "Sede Nova e região Celeiro", ["Emancipação, território, população e economia", "História e geografia estadual e nacional, cultura, clima e transporte"], sedeSources.celeiro),
+    topic("sede-cidadania", "Atualidades e cidadania", ["Tecnologia, sustentabilidade, política e sociedade", "Direitos humanos e formas de discriminação"]),
+  ]),
+  subject("subject-reasoning", "Matemática e Raciocínio Lógico", "math", 66, [
+    ...math("math", 66, true).topics,
+    topic("sede-algebra", "Álgebra e finanças", ["Matrizes, determinantes, sistemas e logaritmos", "Juros compostos e funções exponenciais"]),
+    topic("reasoning-relations", "Lógica proposicional", ["Conectivos, negação, equivalências e tabelas-verdade", "Dedução, diagramas e padrões"]),
+  ]),
+  subject("subject-administrative", "Direito Administrativo", "specific", 75, [
+    ...shared("adm-organization","adm-principles","adm-acts","adm-powers","adm-state-liability","adm-control"), ...purchasing,
+    topic("sede-servicos", "Atuação municipal", ["Delegação e Lei 8.987, consórcios e convênios", "Bens, intervenção na propriedade e desapropriação", "Agentes, PAD, improbidade, responsabilidade fiscal e súmulas"]),
+  ]),
+  subject("subject-constitutional", "Direito Constitucional", "specific", 75, [
+    ...shared("const-fundamental-rights","oab-const-structure"),
+    topic("sede-controle", "Constituição e controle", ["Teoria, eficácia, ADI, ADC e ADPF", "Poderes, funções essenciais, fiscalização e orçamento", "Ordens econômica e social"]),
+  ]),
+  labor(75), laborProcedure(75),
+  subject("subject-oab-civil", "Civil, Empresa e Consumidor", "specific", 75, [
+    ...shared("oab-civil-persons","oab-civil-obligations","oab-consumer-liability","oab-business-company"),
+    topic("sede-bens", "Patrimônio e relações privadas", ["LINDB, atos e fatos jurídicos", "Bens, posse e propriedade", "Contratos, responsabilidade, CDC e CC arts. 996–1.195"]),
+  ]),
+  subject("subject-oab-civil-procedure", "Processo Civil", "specific", 76, [
+    ...shared("oab-cpc-jurisdiction","oab-cpc-appeals"),
+    topic("sede-fazenda", "Fazenda em juízo", ["Prazos, tutelas, defesa, provas e sentença", "Processo coletivo, procedimentos especiais e incidentes", "Execução, cumprimento e precatórios"]),
+  ]),
+  subject("subject-penal", "Penal e Processo Penal", "specific", 76, [
+    ...shared("penal-typical-fact","penal-special-part","proc-evidence","proc-liberty"),
+    topic("sede-penal", "Tutela penal da Administração", ["Parte geral, penas e punibilidade", "Fé pública, crimes funcionais, licitações e abuso de autoridade", "CPP, Juizados Criminais e jurisprudência"]),
+  ]),
+  subject("subject-oab-tax", "Direito Tributário", "specific", 76, [
+    ...shared("oab-tax-competence","oab-tax-credit"),
+    topic("sede-lef", "Cobrança e execução fiscal", ["Obrigação, responsabilidade, privilégios e garantias", "Dívida ativa e Lei 6.830/1980", "Administração e crimes tributários"]),
+  ]),
+  subject("subject-oab-environment", "Direito Ambiental", "specific", 76, [
+    ...shared("oab-env-principles","oab-env-liability"),
+    topic("sede-ambiente", "Licenciamento e proteção territorial", ["Competências, zoneamento, SISNAMA e CONAMA", "EIA, APP, florestas, SNUC e crimes ambientais"]),
+  ]),
+];
 const definitions = [
+  { trackId: sedeTrack, targetId: "sede-nova-procurador-2026", positionId: "sede-nova-procurador", position: "Procurador Jurídico",
+    institutionId: "prefeitura-sede-nova", institution: "Prefeitura de Sede Nova/RS", board: "FUNDATEC", boardId: "fundatec", stageId: "municipal",
+    examDate: "2027-01-24", publishedAt: "2026-11-19", status: "active", code: "13", tree: sedeTree, writing: null,
+    version: "Edital 01/2026 · versão de 01/12/2026 · anexos I a IV, IX e X · cargo 13",
+    links: [{ label: "Edital · Fundatec", url: sedeEdital }, { label: "Comunicados e retificações · Fundatec", url: "https://www.fundatec.org.br/portal/concursos/index_concursos.php?concurso=1132" },
+      { label: "Retificação 02/2026 · Fundatec", url: "https://concursos-publicacoes.s3.amazonaws.com/1132/publico/CP-1132-Edital_02-2026_RetificaAAo_do_Edital_de_Abertura_Apontamentos_TCE_6b0f1735794ae.pdf?idpub=511249" },
+      { label: "Administração municipal", url: sedeSources.municipal }, { label: "Lei Orgânica · versão de 2002", url: sedeSources.organica },
+      { label: "Estatuto · cópia histórica", url: sedeSources.estatuto }, { label: "Região Celeiro · diagnóstico regional", url: sedeSources.celeiro }],
+    objectiveExam: { totalItems: 40, options: 4, durationMinutes: 180, minimumTotalScore: 50, maximumScore: 100, blocks: sedeBlocks, scoring: { correct: 1, incorrect: 0, blank: 0 }, scoringStrategy: "standard_multiple_choice" },
+  },
   { trackId: ijuiTrack, targetId: "ijui-assessor-2026", positionId: "ijui-assessor", position: "Assessor Administrativo",
     institutionId: "prefeitura-ijui", institution: "Prefeitura de Ijuí", board: "FUNDATEC", boardId: "fundatec", stageId: "municipal",
     examDate: "2026-12-20", publishedAt: "2026-10-23", status: "active", code: "64", tree: ijuiTree, writing: null,
@@ -167,7 +240,7 @@ export const newNotices = definitions.map(({ tree, objectiveExam, ...item }) => 
   id: `${item.targetId}-edital-01`,
   title: `Edital 01/2026 — ${item.institution} — ${item.position}`,
   referenceLabel: `${item.institution} · ${item.board} · Edital 01/2026`,
-  year: 2026, retrievedAt: "2026-11-30", objectiveExam,
+  year: 2026, retrievedAt: item.trackId === sedeTrack ? "2026-12-01" : "2026-11-30", objectiveExam,
   source: { sourceUrl: item.links[0].url, sourceDocument: item.version, publisher: item.board, validationStatus: "verified" },
   knowledgeTree: tree.map((entry) => ({ ...entry, type: "subject" })),
   subjectsInNotice: tree.map(({ name, block, sourcePage }) => ({ name, block, sourcePage, contentStatus: "mapped" })),

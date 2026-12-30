@@ -1,8 +1,10 @@
-import { activeNewNotices, ijuiEdital, localSources, fccEdital } from "./notices.ts";
+import { activeNewNotices, ijuiEdital, localSources, fccEdital, sedeTrack } from "./notices.ts";
+import { sedeCases, sedeReferences } from "./sede-nova.ts";
 import type { FlashcardDefinition } from "../flashcards.ts";
 
 const planalto = "https://www.planalto.gov.br/ccivil_03/";
 const sources: Record<string, [string, string]> = {
+  ...sedeReferences,
   cf: ["Constituição Federal", planalto + "constituicao/constituicaocompilado.htm"],
   clt: ["CLT", planalto + "decreto-lei/del5452compilado.htm"],
   servidor: ["Lei 8.112/1990", planalto + "leis/l8112cons.htm"],
@@ -106,22 +108,25 @@ t|publicidade|adm-principles|cf|art. 37, § 1º|Campanha institucional do Tribun
 t|tratados|human-rights-constitution|cf|art. 5º, § 3º|Tratado de direitos humanos recebeu três quintos dos votos em cada Casa, em dois turnos. Qual posição assume?|Equivale a emenda constitucional.|Equivale sempre a lei ordinária.|Equivale a resolução interna do tribunal.|Tem natureza de ato administrativo local.|Equivale a medida provisória sem vigência imediata.|A forma qualificada de aprovação prevista no art. 5º, § 3º, torna o tratado equivalente às emendas constitucionais.
 `;
 
+const reusable = new Set(["coesao", "concordancia", "comparacao", "percentual", "fracao", "media-ponderada", "entidade", "premissa", "pregao", "fiscal", "publicidade", "alteracao", "jornada", "ferias", "territorial", "ordinario", "convencao-coletiva", "embargos"]);
 export const expansionQuestions = activeNewNotices.flatMap((notice) => {
   const municipal = notice.boardId === "fundatec";
-  return cases.trim().split("\n").flatMap((row, index) => {
+  const sede = notice.trackId === sedeTrack;
+  const rows = sede ? sedeCases.trim() + "\n" + cases.trim() : cases.trim();
+  return rows.split("\n").flatMap((row, index) => {
     const [scope, slug, topicId, sourceId, article, statement, right, ...tail] = row.split("|");
-    if (scope !== "a" && scope !== (municipal ? "i" : "t")) return [];
+    if (sede ? scope !== "s" && !reusable.has(slug) : scope !== "a" && scope !== (municipal ? "i" : "t")) return [];
     const explanation = tail.pop()!;
     const subject = notice.knowledgeTree.find((entry) => entry.topics.some((node) => node.id === topicId));
     if (!subject) throw new Error(`Questão sem vínculo: ${slug}`);
     const choices = tail.filter(Boolean).slice(0, notice.objectiveExam.options - 1);
-    const answerIndex = index % notice.objectiveExam.options;
+    const answerIndex = sede ? [...slug].reduce((hash, letter) => (hash * 31 + letter.charCodeAt(0)) >>> 0, 0) % 4 : index % notice.objectiveExam.options;
     choices.splice(answerIndex, 0, right);
-    const [document, url] = scope === "a" && sourceId === "edital" && !municipal ? sources.fcc : sources[sourceId];
+    const [document, url] = sourceId === "edital" ? sources[sede ? "sn" : municipal ? "edital" : "fcc"] : sources[sourceId];
     return [{
       id: `${notice.targetId}-${slug}`, trackId: notice.trackId, type: "multiple_choice", statement,
       options: Object.fromEntries(choices.map((choice, i) => ["ABCDE"[i], choice])), correctAnswer: "ABCDE"[answerIndex],
-      explanation, decisionPoint: article, misconception: "Compare as condições do caso com a regra ou o cálculo indicado.",
+      explanation, decisionPoint: article, misconception: sede ? explanation.split(/(?<=\.) (?=[A-ZÀ-Ú])/).at(-1)! : "Compare as condições do caso com a regra ou o cálculo indicado.",
       subjectId: subject.id, topicIds: [topicId], skills: ["apply_rule_to_facts"], difficulty: 2,
       isOfficial: false, validationStatus: "editorial_reviewed",
       source: { kind: "authored", label: "Questão autoral", document, url, basis: article, article, retrievedAt: notice.retrievedAt, legalVersion: "Referência do edital 01/2026" },
@@ -170,7 +175,7 @@ t|trt4-regimento|regimento|competências do Corregedor Regional|Quem fiscaliza a
 
 export const expansionCards: FlashcardDefinition[] = cards.trim().split("\n").map((row, index) => {
   const [scope, topicId, sourceId, reference, front, back] = row.split("|");
-  const notices = activeNewNotices.filter((notice) => scope === "a" || scope === (notice.boardId === "fcc" ? "t" : "i"));
+  const notices = activeNewNotices.filter((notice) => notice.trackId !== sedeTrack && (scope === "a" || scope === (notice.boardId === "fcc" ? "t" : "i")));
   const notice = notices[0];
   const subject = notice.knowledgeTree.find((entry) => entry.topics.some((node) => node.id === topicId));
   const node = subject?.topics.find((entry) => entry.id === topicId);
@@ -183,3 +188,17 @@ export const expansionCards: FlashcardDefinition[] = cards.trim().split("\n").ma
     explanation: `Fundamentação: ${reference}.`, source: { label, url, version: "Cartão autoral · referência do edital 01/2026" },
   };
 });
+
+const sede = activeNewNotices.find((notice) => notice.trackId === sedeTrack)!;
+for (const question of expansionQuestions.filter((entry) => entry.trackId === sedeTrack)) {
+  const subject = sede.knowledgeTree.find((item) => item.id === question.subjectId)!;
+  const node = subject.topics.find((item) => item.id === question.topicIds[0])!;
+  // Só perguntas que fazem sentido sem alternativas servem para recuperação livre.
+  if (!question.statement.endsWith("?") || question.statement.length > 220 || /Qual (trecho|redação|conversão)|Quais verbos|Negue|Complete |Qual elemento seria/.test(question.statement)) continue;
+  expansionCards.push({
+    id: "concursos-2026-" + question.id, tracks: [sedeTrack], type: "microcase",
+    disciplineId: subject.id, disciplineLabel: subject.name, topicId: node.id, knowledgeKey: node.id, topicLabel: node.name,
+    subtopic: question.source.article, front: question.statement, back: question.options[question.correctAnswer].length < 4 ? question.explanation : question.options[question.correctAnswer],
+    explanation: question.explanation, source: { label: question.source.document, url: question.source.url, version: question.source.article },
+  });
+}

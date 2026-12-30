@@ -35,7 +35,7 @@ const expansionTargets = newNotices.map((notice) => ({
 export const policeTargets = {
   ...targetData,
   boards: [...targetData.boards, ...(targetData.boards.some((board) => board.id === "fcc") ? [] : [{ id: "fcc", name: "Fundação Carlos Chagas", scoringStrategies: ["standard_multiple_choice"] }])],
-  institutions: [...targetData.institutions, { id: "prefeitura-ijui", name: "Prefeitura de Ijuí", scope: "municipal" }, { id: "trt4", name: "Tribunal Regional do Trabalho da 4ª Região", scope: "regional" }],
+  institutions: [...targetData.institutions, { id: "prefeitura-sede-nova", name: "Prefeitura de Sede Nova/RS", scope: "municipal" }, { id: "prefeitura-ijui", name: "Prefeitura de Ijuí", scope: "municipal" }, { id: "trt4", name: "Tribunal Regional do Trabalho da 4ª Região", scope: "regional" }],
   positions: [...targetData.positions, ...newNotices.map((notice) => ({ id: notice.positionId, name: notice.position, institutionId: notice.institutionId }))],
   targets: [...targetData.targets, oabFirstTarget, ...expansionTargets],
 };

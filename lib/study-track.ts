@@ -40,11 +40,12 @@ export function getStudyTrack(trackId = ACTIVE_TRACK_ID) {
 }
 
 export function getTracksForPath(familyId: string, stageId: string) {
-  return studyCatalog.tracks.filter((track) => track.examFamilyId === familyId && track.stageId === stageId);
+  return studyCatalog.tracks.filter((track) => track.examFamilyId === familyId && (track.stageId === stageId ||
+    (stageId === "legal" && track.specializationId === "sede-nova-procurador")));
 }
 
 export function getTrackForSelection(familyId: string, stageId: string, specializationId?: string | null) {
-  return studyCatalog.tracks.find((track) => track.examFamilyId === familyId && track.stageId === stageId && (specializationId ? track.specializationId === specializationId : true)) ?? null;
+  return getTracksForPath(familyId, stageId).find((track) => specializationId ? track.specializationId === specializationId : track.stageId === stageId) ?? null;
 }
 
 export function isTrackAvailable(trackId: string) {

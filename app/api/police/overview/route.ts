@@ -45,7 +45,7 @@ export async function GET() {
     const priorNodes = new Set(policeTargets.targets.filter((item) => item.id !== program.targetId && item.status === "active").flatMap((item) => item.knowledgeNodeIds));
     const transferable = [...topicIds].filter((id) => priorNodes.has(id) && plan.memory.get(id)?.state === "consolidated").map((id) => ({ id, name: nodeNamesFor(program, id), mastery: plan.memory.get(id)?.strength ?? null }));
     const nodeNames = new Map(program.notice.knowledgeTree.flatMap((subject) => subject.topics.map((topic) => [topic.id, topic.name])));
-    const reviewCards = buildReviewCards({ tree: program.notice.knowledgeTree, questions: program.questions, mastery: memoryRows, reviews: relevantReviews, errors: relevantErrors, includeShort: isOab, now });
+    const reviewCards = buildReviewCards({ tree: program.notice.knowledgeTree, questions: program.questions, mastery: memoryRows, reviews: relevantReviews, errors: relevantErrors, includeShort: isOab || program.institutionId === "prefeitura-sede-nova", now });
     const topicQuestionCounts = new Map<string, number>();
     for (const question of program.questions) {
       for (const id of question.topicIds) topicQuestionCounts.set(id, (topicQuestionCounts.get(id) ?? 0) + 1);

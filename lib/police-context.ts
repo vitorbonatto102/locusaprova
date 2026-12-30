@@ -28,7 +28,7 @@ async function seedCatalog(db: ReturnType<typeof getDb>, now: Date) {
   await db.insert(examCategories).values({ id: "oab", name: "Exame de Ordem", createdAt: now }).onConflictDoNothing();
   await db.insert(careers).values({ id: "oab-exam", categoryId: "oab", name: "Advocacia", createdAt: now }).onConflictDoNothing();
   await db.insert(boards).values(policeTargets.boards.map((board) => ({ id: board.id, name: board.name, profileJson: JSON.stringify({ scoringStrategies: board.scoringStrategies }), createdAt: now }))).onConflictDoNothing();
-  await db.insert(institutions).values(policeTargets.institutions.map((institution) => ({ ...institution, careerId: institution.id === "trt4" ? "judiciary" : ["cpnu2", "prefeitura-ijui"].includes(institution.id) ? "public-administration" : policeTargets.career.id, createdAt: now }))).onConflictDoNothing();
+  await db.insert(institutions).values(policeTargets.institutions.map((institution) => ({ ...institution, careerId: institution.id === "trt4" ? "judiciary" : ["cpnu2", "prefeitura-ijui", "prefeitura-sede-nova"].includes(institution.id) ? "public-administration" : policeTargets.career.id, createdAt: now }))).onConflictDoNothing();
   await db.insert(institutions).values({ id: "cfoab", name: "Conselho Federal da OAB", scope: "national", careerId: "oab-exam", createdAt: now }).onConflictDoNothing();
   await db.insert(positions).values(policeTargets.positions.map((position) => ({ ...position, createdAt: now }))).onConflictDoNothing();
   await db.insert(positions).values({ id: "oab-first-phase-candidate", institutionId: "cfoab", name: "Examinando · 1ª fase", createdAt: now }).onConflictDoNothing();

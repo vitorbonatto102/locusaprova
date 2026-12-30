@@ -303,6 +303,23 @@
       "capabilities": ["syllabus-planning", "knowledge-map", "daily-adaptive-training", "objective-questions", "error-notebook", "spaced-review"]
     },
     {
+      "id": "public-exams-sede-nova-procurador-2026",
+      "examFamilyId": "public-exams",
+      "examFamilyLabel": "Concursos públicos",
+      "stageId": "municipal",
+      "stageLabel": "Concursos municipais",
+      "specializationId": "sede-nova-procurador",
+      "specializationLabel": "Prefeitura de Sede Nova/RS · Procurador Jurídico",
+      "shortLabel": "Sede Nova · Procurador Jurídico",
+      "contentStatus": "complete",
+      "contentNote": "Fundatec · cargo 13 · 40 questões. Casos municipais, revisão e simulado comentado.",
+      "examCount": 2,
+      "simulationMode": "objective-screen",
+      "subjects": ["Português", "Legislação", "Conhecimentos Gerais", "Matemática e Raciocínio Lógico", "Administrativo", "Constitucional", "Trabalho", "Processo do Trabalho", "Civil", "Processo Civil", "Penal e Processo Penal", "Tributário", "Ambiental"],
+      "difficultyOptions": ["Português","Legislação","Conhecimentos Gerais","Matemática e Lógica","Administrativo","Constitucional","Trabalho","Processo do Trabalho","Civil","Processo Civil","Penal e Processo Penal","Tributário","Ambiental"],
+      "capabilities": ["syllabus-planning","initial-diagnostic","knowledge-map","daily-adaptive-training","objective-questions","objective-simulations","error-notebook","spaced-review"]
+    },
+    {
       "id": "public-exams-ijui-assessor-2026",
       "examFamilyId": "public-exams",
       "examFamilyLabel": "Concursos públicos",

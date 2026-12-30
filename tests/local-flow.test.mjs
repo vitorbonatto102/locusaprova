@@ -188,6 +188,7 @@ test("fluxo HTTP em banco descartável: cadastro, diagnóstico, revisão, simula
   for (const [trackId, examDate, alternatives, questionId, points] of [
     ["public-exams-ijui-assessor-2026", "2026-12-20", 4, "ijui-assessor-2026-", [0.7, 0.8, 2, 1.8]],
     ["public-exams-trt4-tecnico-2026", "2027-01-31", 5, "trt4-tecnico-2026-", [1 / 9, 2 / 9]],
+    ["public-exams-sede-nova-procurador-2026", "2027-01-24", 4, "sede-nova-procurador-2026-", [1, 4]],
   ]) {
     await ok("/api/profile", { trackId, examDate, dailyMinutes: 30, availableWeekdays: [0, 1, 2, 3, 4, 5, 6] });
     const overview = await ok("/api/police/overview");
@@ -210,4 +211,12 @@ test("fluxo HTTP em banco descartável: cadastro, diagnóstico, revisão, simula
     await ok("/api/police/attempt", { sessionId: active.id, questionId: next.id, answer: incorrectOption, confidence: 5 });
     assert.ok((await ok("/api/police/errors")).errors.some((row) => row.questionId === next.id && row.confidence === 5));
   }
+  const endpoint = "/api/sede-nova/simulations";
+  const book = await ok(endpoint);
+  assert.equal(book.papers[0].length, 40);
+  assert.equal(book.papers[0][0].correctAnswer, undefined);
+  const sedeAttempt = { runId: randomUUID(), seconds: 3600, version: 1, answers: Array(40).fill(null) };
+  assert.equal((await ok(endpoint, sedeAttempt)).result.passed, false);
+  await ok(endpoint, sedeAttempt);
+  assert.equal((await ok(endpoint)).history.length, 1);
 });
